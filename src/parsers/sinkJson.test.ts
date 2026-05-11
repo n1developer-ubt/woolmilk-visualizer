@@ -14,12 +14,12 @@ const SINK_NEW = JSON.stringify([
     MBps: "0.80",
     Gbps: "0.0064",
     receive_times: [
-      [100.0, 100.10, "0:0:0"],
-      [100.10, 100.20, "0:0:1"],
+      [100.0, 100.10, "0:0:0", 800],
+      [100.10, 100.20, "0:0:1", 760],
     ],
     work_times: [
-      [100.05, 100.10, "0:0:0"],
-      [100.15, 100.20, "0:0:1"],
+      [100.05, 100.10, "0:0:0", 800],
+      [100.15, 100.20, "0:0:1", 760],
     ],
   },
   {
@@ -33,8 +33,8 @@ const SINK_NEW = JSON.stringify([
     duration: 1.0,
     MBps: "0.80",
     Gbps: "0.0064",
-    receive_times: [[100.0, 100.20, "1:0:0"]],
-    work_times: [[100.10, 100.20, "1:0:0"]],
+    receive_times: [[100.0, 100.20, "1:0:0", 800]],
+    work_times: [[100.10, 100.20, "1:0:0", 800]],
   },
 ]);
 
@@ -56,22 +56,28 @@ const SINK_LEGACY = JSON.stringify([
 ]);
 
 describe("parseSinkJson", () => {
-  it("parses both stream entries with batch_ids", () => {
+  it("parses both stream entries with batch_id and batch_bytes", () => {
     const entries = parseSinkJson(SINK_NEW, "sink__127.0.0.1_8820.json", "p");
     expect(entries).toHaveLength(2);
     expect(entries[0].sourceNodeId).toBe(0);
     expect(entries[1].sourceNodeId).toBe(1);
     expect(entries[0].receiveTimes[0][2]).toBe("0:0:0");
+    expect(entries[0].receiveTimes[0][3]).toBe(800);
     expect(entries[0].receiveTimes[1][2]).toBe("0:0:1");
+    expect(entries[0].receiveTimes[1][3]).toBe(760);
     expect(entries[0].workTimes[0][2]).toBe("0:0:0");
+    expect(entries[0].workTimes[0][3]).toBe(800);
     expect(entries[1].receiveTimes[0][2]).toBe("1:0:0");
+    expect(entries[1].receiveTimes[0][3]).toBe(800);
     expect(entries[0].nodeAddress).toBe("127.0.0.1:8820");
   });
 
-  it("treats missing batch_id as null on legacy logs", () => {
+  it("treats missing batch_id and bytes as null on legacy logs", () => {
     const entries = parseSinkJson(SINK_LEGACY, "sink__127.0.0.1_8820.json", "p");
     expect(entries[0].receiveTimes[0][2]).toBeNull();
+    expect(entries[0].receiveTimes[0][3]).toBeNull();
     expect(entries[0].workTimes[0][2]).toBeNull();
+    expect(entries[0].workTimes[0][3]).toBeNull();
   });
 
   it("returns empty for malformed input", () => {

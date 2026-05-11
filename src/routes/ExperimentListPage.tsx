@@ -103,6 +103,18 @@ export function ExperimentListPage() {
         accessorFn: (r) => OPT_LABELS[r.meta.optMode],
       },
       {
+        id: "batch",
+        header: "Batch",
+        accessorFn: (r) => r.meta.tuplesPerBatchLabel ?? "",
+        cell: ({ getValue }) => (getValue() as string) || "—",
+      },
+      {
+        id: "query",
+        header: "Query",
+        accessorFn: (r) => r.meta.querySuffix ?? "",
+        cell: ({ getValue }) => (getValue() as string) || "—",
+      },
+      {
         id: "iterations",
         header: "Itr",
         accessorFn: (r) => r.summary.iterations,

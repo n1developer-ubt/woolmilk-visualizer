@@ -23,7 +23,13 @@ export function parseProcessingJson(text: string, fileName: string, filePath: st
 
   return raw.map((r): ProcessingStreamEntry => {
     const forwardTimes = (r.forward_times ?? []).map(
-      (p): TimePair => [p[0], p[1], (p[2] ?? null) as string | null] as const
+      (p): TimePair =>
+        [
+          p[0],
+          p[1],
+          (p[2] ?? null) as string | null,
+          ((p as unknown[])[3] ?? null) as number | null,
+        ] as const
     );
     const totalTime = r.total_time ?? r.duration ?? 0;
     const startTime = r.start_time;

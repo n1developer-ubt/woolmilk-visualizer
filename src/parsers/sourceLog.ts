@@ -26,7 +26,13 @@ export function parseSourceLog(text: string, fileName: string, filePath: string)
       continue;
     }
     const sendTimes = (raw.send_times ?? []).map(
-      (p): TimePair => [p[0], p[1], (p[2] ?? null) as string | null] as const
+      (p): TimePair =>
+        [
+          p[0],
+          p[1],
+          (p[2] ?? null) as string | null,
+          ((p as unknown[])[3] ?? null) as number | null,
+        ] as const
     );
     entries.push({
       thread: raw.thread,

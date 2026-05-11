@@ -75,4 +75,50 @@ describe("parseExperimentName", () => {
     expect(r!.buffered).toBe(false);
     expect(r!.codec).toBe("lz4");
   });
+
+  it("parses new shape: bps + batch token + buffered + comp + query tag", () => {
+    const r = parseExperimentName("20260508_120000_15bps_50k_buffered_comp_gtH");
+    expect(r).not.toBeNull();
+    expect(r!.bpsLabel).toBe("15bps");
+    expect(r!.tuplesPerBatchLabel).toBe("50k");
+    expect(r!.buffered).toBe(true);
+    expect(r!.optMode).toBe("comp");
+    expect(r!.querySuffix).toBe("gtH");
+    expect(r!.codec).toBeUndefined();
+  });
+
+  it("parses 100bps_10k_buffered_comp_ltH", () => {
+    const r = parseExperimentName("20260508_120000_100bps_10k_buffered_comp_ltH");
+    expect(r!.bpsLabel).toBe("100bps");
+    expect(r!.tuplesPerBatchLabel).toBe("10k");
+    expect(r!.querySuffix).toBe("ltH");
+  });
+
+  it("parses 30bps_25k_buffered_comp_gtm", () => {
+    const r = parseExperimentName("20260508_120000_30bps_25k_buffered_comp_gtm");
+    expect(r!.bpsLabel).toBe("30bps");
+    expect(r!.tuplesPerBatchLabel).toBe("25k");
+    expect(r!.querySuffix).toBe("gtm");
+  });
+
+  it("parses comp_enc + query tag", () => {
+    const r = parseExperimentName("20260508_120000_15bps_50k_buffered_comp_enc_gtH");
+    expect(r!.bpsLabel).toBe("15bps");
+    expect(r!.tuplesPerBatchLabel).toBe("50k");
+    expect(r!.optMode).toBe("comp_enc");
+    expect(r!.querySuffix).toBe("gtH");
+    expect(r!.codec).toBeUndefined();
+  });
+
+  it("parses enc + query tag", () => {
+    const r = parseExperimentName("20260508_120000_50bps_10k_buffered_enc_ltH");
+    expect(r!.optMode).toBe("enc");
+    expect(r!.querySuffix).toBe("ltH");
+  });
+
+  it("parses none + query tag", () => {
+    const r = parseExperimentName("20260508_120000_100bps_10k_buffered_none_gtm");
+    expect(r!.optMode).toBe("none");
+    expect(r!.querySuffix).toBe("gtm");
+  });
 });

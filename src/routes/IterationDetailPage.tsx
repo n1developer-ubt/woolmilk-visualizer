@@ -41,6 +41,8 @@ export function IterationDetailPage() {
           </h1>
           <div className="text-xs text-[var(--color-muted)]">
             bps={meta.bpsLabel} · {meta.buffered ? "buffered" : "unbuffered"} · opt={meta.optMode}
+            {meta.tuplesPerBatchLabel && ` · batch=${meta.tuplesPerBatchLabel}`}
+            {meta.querySuffix && ` · query=${meta.querySuffix}`}
           </div>
         </div>
       </div>

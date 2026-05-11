@@ -1,6 +1,11 @@
 export type Role = "source" | "processing" | "sink";
 export type OptMode = "comp_enc" | "comp" | "enc" | "none";
-export type TimePair = readonly [start: number, end: number, batchId?: string | null];
+export type TimePair = readonly [
+  start: number,
+  end: number,
+  batchId?: string | null,
+  batchBytes?: number | null
+];
 
 export interface ExperimentNameParts {
   timestamp: Date;
@@ -9,6 +14,8 @@ export interface ExperimentNameParts {
   optMode: OptMode;
   codec?: string;
   codecLevel?: string;
+  tuplesPerBatchLabel?: string;
+  querySuffix?: string;
   experimentName: string;
 }
 

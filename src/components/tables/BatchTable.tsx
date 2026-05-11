@@ -10,12 +10,14 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { IterationRun, Role } from "../../types/domain";
+import { formatBytes } from "../../lib/time";
 
 interface Row {
   stream: string;
   role: Role | "sink-work";
   batchIdx: number;
   batchId: string | null;
+  batchBytes: number | null;
   startSec: number;
   endSec: number;
   durationMs: number;
@@ -33,12 +35,13 @@ export function BatchTable({ iteration }: Props) {
     for (const s of iteration.streams) {
       const stream = `src ${s.sourceNodeId} t${s.threadId}`;
       if (s.source) {
-        s.source.sendTimes.forEach(([a, b, bid], i) => {
+        s.source.sendTimes.forEach(([a, b, bid, bytes], i) => {
           out.push({
             stream,
             role: "source",
             batchIdx: i,
             batchId: bid ?? null,
+            batchBytes: bytes ?? null,
             startSec: a - t0,
             endSec: b - t0,
             durationMs: (b - a) * 1000,
@@ -46,12 +49,13 @@ export function BatchTable({ iteration }: Props) {
         });
       }
       if (s.processing) {
-        s.processing.forwardTimes.forEach(([a, b, bid], i) => {
+        s.processing.forwardTimes.forEach(([a, b, bid, bytes], i) => {
           out.push({
             stream,
             role: "processing",
             batchIdx: i,
             batchId: bid ?? null,
+            batchBytes: bytes ?? null,
             startSec: a - t0,
             endSec: b - t0,
             durationMs: (b - a) * 1000,
@@ -59,12 +63,13 @@ export function BatchTable({ iteration }: Props) {
         });
       }
       if (s.sink) {
-        s.sink.receiveTimes.forEach(([a, b, bid], i) => {
+        s.sink.receiveTimes.forEach(([a, b, bid, bytes], i) => {
           out.push({
             stream,
             role: "sink",
             batchIdx: i,
             batchId: bid ?? null,
+            batchBytes: bytes ?? null,
             startSec: a - t0,
             endSec: b - t0,
             durationMs: (b - a) * 1000,
@@ -99,6 +104,14 @@ export function BatchTable({ iteration }: Props) {
         accessorKey: "batchId",
         header: "batch_id",
         cell: ({ getValue }) => (getValue() as string | null) ?? "—",
+      },
+      {
+        accessorKey: "batchBytes",
+        header: "Bytes",
+        cell: ({ getValue }) => {
+          const v = getValue() as number | null;
+          return v == null ? "—" : formatBytes(v);
+        },
       },
       {
         accessorKey: "startSec",

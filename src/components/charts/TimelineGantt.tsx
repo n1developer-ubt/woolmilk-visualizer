@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import ReactECharts from "echarts-for-react";
 import type { IterationRun } from "../../types/domain";
 import { colorForBatchId } from "../../lib/colors";
+import { formatBytes } from "../../lib/time";
 
 interface Lane {
   name: string;
@@ -14,6 +15,7 @@ interface BarDatum {
   endSec: number;
   batchIdx: number;
   batchId: string | null;
+  batchBytes: number | null;
   role: "source" | "processing" | "sink" | "sink-work";
   laneName: string;
 }
@@ -83,25 +85,27 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
       for (const e of entries) {
         const laneName = `sink ${addr}${streamSuffix(e.sourceNodeId, e.threadId)}`;
         const li = laneIdx(laneName);
-        e.receiveTimes.forEach(([s, ee, bid], i) => {
+        e.receiveTimes.forEach(([s, ee, bid, bytes], i) => {
           bars.push({
             laneIdx: li,
             startSec: s - t0,
             endSec: ee - t0,
             batchIdx: i,
             batchId: bid ?? null,
+            batchBytes: bytes ?? null,
             role: "sink",
             laneName,
           });
         });
         if (showSinkWork) {
-          e.workTimes.forEach(([s, ee, bid], i) => {
+          e.workTimes.forEach(([s, ee, bid, bytes], i) => {
             bars.push({
               laneIdx: li,
               startSec: s - t0,
               endSec: ee - t0,
               batchIdx: i,
               batchId: bid ?? null,
+              batchBytes: bytes ?? null,
               role: "sink-work",
               laneName,
             });
@@ -115,13 +119,14 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
       for (const e of entries) {
         const laneName = `processing ${addr}${streamSuffix(e.sourceNodeId, e.threadId)}`;
         const li = laneIdx(laneName);
-        e.forwardTimes.forEach(([s, ee, bid], i) => {
+        e.forwardTimes.forEach(([s, ee, bid, bytes], i) => {
           bars.push({
             laneIdx: li,
             startSec: s - t0,
             endSec: ee - t0,
             batchIdx: i,
             batchId: bid ?? null,
+            batchBytes: bytes ?? null,
             role: "processing",
             laneName,
           });
@@ -134,13 +139,14 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
       for (const e of entries) {
         const laneName = `source ${addr} t${e.thread}`;
         const li = laneIdx(laneName);
-        e.sendTimes.forEach(([s, ee, bid], i) => {
+        e.sendTimes.forEach(([s, ee, bid, bytes], i) => {
           bars.push({
             laneIdx: li,
             startSec: s - t0,
             endSec: ee - t0,
             batchIdx: i,
             batchId: bid ?? null,
+            batchBytes: bytes ?? null,
             role: "source",
             laneName,
           });
@@ -160,7 +166,16 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
       const isHighlighted = hoveredBatchId !== null && b.batchId === hoveredBatchId;
       const isDimmed = hoveredBatchId !== null && b.batchId !== hoveredBatchId;
       return {
-        value: [b.startSec, b.laneIdx, b.endSec, b.batchIdx, b.role, b.laneName, b.batchId ?? ""],
+        value: [
+          b.startSec,
+          b.laneIdx,
+          b.endSec,
+          b.batchIdx,
+          b.role,
+          b.laneName,
+          b.batchId ?? "",
+          b.batchBytes ?? -1,
+        ],
         itemStyle: {
           color: baseColor,
           opacity: isDimmed ? 0.12 : b.role === "sink-work" ? 0.85 : 0.95,
@@ -174,11 +189,14 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
         backgroundColor: "#14161d",
         borderColor: "#262a36",
         textStyle: { color: "#e4e6ee" },
-        formatter: (p: { value: [number, number, number, number, string, string, string] }) => {
-          const [s, , e, batchIdx, role, laneName, batchId] = p.value;
+        formatter: (p: {
+          value: [number, number, number, number, string, string, string, number];
+        }) => {
+          const [s, , e, batchIdx, role, laneName, batchId, bytes] = p.value;
           const dur = (e - s) * 1000;
           const idLine = batchId ? `<br/>batch_id: <code>${batchId}</code>` : "";
-          return `<div><b>${laneName}</b><br/>role: ${role}<br/>batch #${batchIdx}${idLine}<br/>start: ${s.toFixed(
+          const bytesLine = bytes >= 0 ? `<br/>bytes: ${formatBytes(bytes)}` : "";
+          return `<div><b>${laneName}</b><br/>role: ${role}<br/>batch #${batchIdx}${idLine}${bytesLine}<br/>start: ${s.toFixed(
             3
           )}s<br/>end: ${e.toFixed(3)}s<br/>duration: ${dur.toFixed(2)} ms</div>`;
         },

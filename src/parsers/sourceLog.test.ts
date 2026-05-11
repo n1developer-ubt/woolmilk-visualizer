@@ -7,7 +7,7 @@ const SAMPLE_LOG = `
 ====================
 Streaming data...
 SEND_TIME: 1778170359.579301
-WM_LOG= {"thread": 0, "experiment_id": 7, "iteration_id": 0, "source_node_id": 5, "send_times": [[100.0, 100.1, "5:0:0"], [100.2, 100.3, "5:0:1"]], "total_bytes": 1234567, "start_time": 100.0, "end_time": 100.3, "gbps": "0.0123", "mbps": "1.50"}
+WM_LOG= {"thread": 0, "experiment_id": 7, "iteration_id": 0, "source_node_id": 5, "send_times": [[100.0, 100.1, "5:0:0", 4200], [100.2, 100.3, "5:0:1", 4100]], "total_bytes": 1234567, "start_time": 100.0, "end_time": 100.3, "gbps": "0.0123", "mbps": "1.50"}
 extra noise
 WM_LOG= {"thread": 1, "experiment_id": 7, "iteration_id": 0, "source_node_id": 5, "send_times": [[200.0, 200.5]], "total_bytes": 7777, "start_time": 200.0, "end_time": 200.5, "gbps": "0.04", "mbps": "5.00"}
 malformed: WM_LOG= not valid json
@@ -20,7 +20,7 @@ describe("parseSourceLog", () => {
     expect(entries).toHaveLength(3);
   });
 
-  it("preserves batch_id when present in the 3-tuple", () => {
+  it("preserves batch_id and batch_bytes when present in the 4-tuple", () => {
     const entries = parseSourceLog(SAMPLE_LOG, "source__127.0.0.1_8210.log", "p");
     const t0 = entries[0];
     expect(t0.thread).toBe(0);
@@ -30,12 +30,15 @@ describe("parseSourceLog", () => {
     expect(t0.sendTimes[0][0]).toBeCloseTo(100.0);
     expect(t0.sendTimes[0][1]).toBeCloseTo(100.1);
     expect(t0.sendTimes[0][2]).toBe("5:0:0");
+    expect(t0.sendTimes[0][3]).toBe(4200);
     expect(t0.sendTimes[1][2]).toBe("5:0:1");
+    expect(t0.sendTimes[1][3]).toBe(4100);
   });
 
-  it("treats missing batch_id as null on legacy 2-tuples", () => {
+  it("treats missing batch_id and bytes as null on legacy 2-tuples", () => {
     const entries = parseSourceLog(SAMPLE_LOG, "source__127.0.0.1_8210.log", "p");
     expect(entries[1].sendTimes[0][2]).toBeNull();
+    expect(entries[1].sendTimes[0][3]).toBeNull();
   });
 
   it("parses mbps/gbps numbers from string values", () => {

@@ -23,10 +23,22 @@ export function parseSinkJson(text: string, fileName: string, filePath: string):
 
   return raw.map((r): SinkStreamEntry => {
     const receiveTimes = (r.receive_times ?? []).map(
-      (p): TimePair => [p[0], p[1], (p[2] ?? null) as string | null] as const
+      (p): TimePair =>
+        [
+          p[0],
+          p[1],
+          (p[2] ?? null) as string | null,
+          ((p as unknown[])[3] ?? null) as number | null,
+        ] as const
     );
     const workTimes = (r.work_times ?? []).map(
-      (p): TimePair => [p[0], p[1], (p[2] ?? null) as string | null] as const
+      (p): TimePair =>
+        [
+          p[0],
+          p[1],
+          (p[2] ?? null) as string | null,
+          ((p as unknown[])[3] ?? null) as number | null,
+        ] as const
     );
     return {
       experimentId: r.experiment_id ?? null,

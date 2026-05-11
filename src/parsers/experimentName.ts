@@ -1,6 +1,8 @@
 import type { ExperimentNameParts, OptMode } from "../types/domain";
 
 const DIR_RE = /^(\d{8})_(\d{6})_(.+)$/;
+const BATCH_TOKEN_RE = /^\d+k$/i;
+const KNOWN_QUERY_SUFFIXES = new Set(["gtH", "ltH", "gtm"]);
 
 const SINGLE_OPT_TOKENS: Record<string, OptMode> = {
   comp: "comp",
@@ -35,7 +37,13 @@ export function parseExperimentName(dirName: string): ExperimentNameParts | null
   }
   if (bufIdx <= 0) return null;
 
-  const bpsTokens = tokens.slice(0, bufIdx);
+  let bpsTokens = tokens.slice(0, bufIdx);
+  let tuplesPerBatchLabel: string | undefined;
+  if (bpsTokens.length >= 2 && BATCH_TOKEN_RE.test(bpsTokens[bpsTokens.length - 1])) {
+    tuplesPerBatchLabel = bpsTokens[bpsTokens.length - 1];
+    bpsTokens = bpsTokens.slice(0, -1);
+  }
+
   const buffered = tokens[bufIdx] === "buffered";
   const tail = tokens.slice(bufIdx + 1);
   if (tail.length === 0) return null;
@@ -52,14 +60,23 @@ export function parseExperimentName(dirName: string): ExperimentNameParts | null
     return null;
   }
 
-  const codecTokens = tail.slice(consumed);
+  const suffixTokens = tail.slice(consumed);
   let codec: string | undefined;
   let codecLevel: string | undefined;
-  if (codecTokens.length >= 1) {
-    codec = codecTokens[0];
-  }
-  if (codecTokens.length >= 2) {
-    codecLevel = codecTokens.slice(1).join("_");
+  let querySuffix: string | undefined;
+
+  if (suffixTokens.length === 1 && KNOWN_QUERY_SUFFIXES.has(suffixTokens[0])) {
+    querySuffix = suffixTokens[0];
+  } else if (suffixTokens.length >= 1) {
+    if (KNOWN_QUERY_SUFFIXES.has(suffixTokens[suffixTokens.length - 1])) {
+      querySuffix = suffixTokens[suffixTokens.length - 1];
+      const codecPart = suffixTokens.slice(0, -1);
+      if (codecPart.length >= 1) codec = codecPart[0];
+      if (codecPart.length >= 2) codecLevel = codecPart.slice(1).join("_");
+    } else {
+      codec = suffixTokens[0];
+      if (suffixTokens.length >= 2) codecLevel = suffixTokens.slice(1).join("_");
+    }
   }
 
   return {
@@ -69,6 +86,8 @@ export function parseExperimentName(dirName: string): ExperimentNameParts | null
     optMode,
     codec,
     codecLevel,
+    tuplesPerBatchLabel,
+    querySuffix,
     experimentName: rest,
   };
 }

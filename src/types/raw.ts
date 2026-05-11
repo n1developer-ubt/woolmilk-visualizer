@@ -1,4 +1,7 @@
-export type RawTimePair = [number, number] | [number, number, string | null];
+export type RawTimePair =
+  | [number, number]
+  | [number, number, string | null]
+  | [number, number, string | null, number | null];
 
 export interface RawSourceLog {
   thread: number;

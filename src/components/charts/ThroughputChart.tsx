@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import ReactECharts from "echarts-for-react";
 import type { IterationRun } from "../../types/domain";
+import { mbpsToMiBps } from "../../lib/time";
 
 interface Props {
   iteration: IterationRun;
@@ -16,10 +17,10 @@ export function ThroughputChart({ iteration }: Props) {
 
     for (const s of iteration.streams) {
       labels.push(`src ${s.sourceNodeId} t${s.threadId}`);
-      sourceData.push(s.source?.mbps ?? 0);
-      procInData.push(s.processing ? bytesPerSec(s.processing.inputBytes, s.processing.totalTime) : 0);
-      procOutData.push(s.processing?.mbps ?? 0);
-      sinkData.push(s.sink?.mbps ?? 0);
+      sourceData.push(s.source ? mbpsToMiBps(s.source.mbps) : 0);
+      procInData.push(s.processing ? bytesPerMiBps(s.processing.inputBytes, s.processing.totalTime) : 0);
+      procOutData.push(s.processing ? mbpsToMiBps(s.processing.mbps) : 0);
+      sinkData.push(s.sink ? mbpsToMiBps(s.sink.mbps) : 0);
     }
 
     return {
@@ -29,13 +30,13 @@ export function ThroughputChart({ iteration }: Props) {
         backgroundColor: "#14161d",
         borderColor: "#262a36",
         textStyle: { color: "#e4e6ee" },
-        valueFormatter: (v: number) => `${v.toFixed(2)} MB/s`,
+        valueFormatter: (v: number) => `${v.toFixed(2)} MiB/s`,
       },
       legend: { textStyle: { color: "#e4e6ee" }, top: 0 },
       grid: { left: 130, right: 20, top: 30, bottom: 30 },
       xAxis: {
         type: "value",
-        axisLabel: { color: "#8a90a3", formatter: (v: number) => `${v.toFixed(1)}` },
+        axisLabel: { color: "#8a90a3", formatter: (v: number) => `${v.toFixed(1)} MiB/s` },
         splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } },
       },
       yAxis: {
@@ -61,7 +62,7 @@ export function ThroughputChart({ iteration }: Props) {
   return <ReactECharts option={option} style={{ height, width: "100%" }} notMerge lazyUpdate />;
 }
 
-function bytesPerSec(bytes: number, durationS: number): number {
+function bytesPerMiBps(bytes: number, durationS: number): number {
   if (durationS <= 0) return 0;
-  return bytes / (durationS * 1_000_000);
+  return bytes / (durationS * 1024 * 1024);
 }

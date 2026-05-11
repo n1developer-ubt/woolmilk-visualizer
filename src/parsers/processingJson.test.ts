@@ -26,8 +26,8 @@ const NEW_FORMAT = JSON.stringify([
     sending: 0.3,
     queue_wait: 0.02,
     forward_times: [
-      [100.01, 100.20, "0:0:0"],
-      [100.30, 100.45, "0:0:1"],
+      [100.01, 100.20, "0:0:0", 800],
+      [100.30, 100.45, "0:0:1", 750],
     ],
   },
 ]);
@@ -77,7 +77,9 @@ describe("parseProcessingJson", () => {
     expect(e.queueWait).toBeCloseTo(0.02);
     expect(e.forwardTimes).toHaveLength(2);
     expect(e.forwardTimes[0][2]).toBe("0:0:0");
+    expect(e.forwardTimes[0][3]).toBe(800);
     expect(e.forwardTimes[1][2]).toBe("0:0:1");
+    expect(e.forwardTimes[1][3]).toBe(750);
     expect(e.mbps).toBeCloseTo(1.23);
     expect(e.gbps).toBeCloseTo(0.0098);
     expect(e.nodeAddress).toBe("127.0.0.1:8815");
@@ -96,6 +98,7 @@ describe("parseProcessingJson", () => {
     expect(e.outputRows).toBeUndefined();
     expect(e.filteredRatioRows).toBeUndefined();
     expect(e.forwardTimes[0][2]).toBeNull();
+    expect(e.forwardTimes[0][3]).toBeNull();
   });
 
   it("returns empty array on malformed JSON", () => {
