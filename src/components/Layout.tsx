@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { FolderOpen, ListTree, RefreshCw } from "lucide-react";
+import { BarChart3, FolderOpen, ListTree, RefreshCw } from "lucide-react";
 import { useExperimentStore } from "../store/experiments";
 
 const linkBase =
@@ -35,6 +35,14 @@ export function Layout() {
             }
           >
             <ListTree size={16} /> Experiments {expCount > 0 && <span className="ml-auto text-xs opacity-70">{expCount}</span>}
+          </NavLink>
+          <NavLink
+            to="/charts"
+            className={({ isActive }) =>
+              `${linkBase} ${isActive ? "bg-[var(--color-accent-soft)] text-white" : "text-[var(--color-muted)]"}`
+            }
+          >
+            <BarChart3 size={16} /> Throughput charts
           </NavLink>
         </nav>
 

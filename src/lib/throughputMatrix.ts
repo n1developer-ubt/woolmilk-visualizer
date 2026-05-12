@@ -1,0 +1,112 @@
+import type { ExperimentMeta, OptMode } from "../types/domain";
+import { summarizeIteration } from "./experimentSummary";
+import { mbpsToMiBps } from "./time";
+import { bpsBatchTickLabel, parseBatchNumeric, parseBpsNumeric } from "./parseLabels";
+
+export const OPT_MODES: readonly OptMode[] = ["comp", "enc", "comp_enc", "none"] as const;
+
+export interface IterationBar {
+  expDir: string;
+  itrLabel: string;
+  iterationIndex: number;
+  throughputMiBps: number;
+}
+
+export interface ChartCell {
+  optMode: OptMode;
+  ticks: string[];
+  barsPerTick: Record<string, IterationBar[]>;
+  maxBarsPerTick: number;
+  isEmpty: boolean;
+}
+
+export interface BufferedSection {
+  buffered: boolean;
+  charts: ChartCell[];
+}
+
+export interface QueryPaper {
+  query: string;
+  sections: BufferedSection[];
+}
+
+interface TickSortKey {
+  label: string;
+  bpsNumeric: number;
+  batchNumeric: number;
+}
+
+function compareTicks(a: TickSortKey, b: TickSortKey): number {
+  if (a.bpsNumeric !== b.bpsNumeric) return a.bpsNumeric - b.bpsNumeric;
+  if (a.batchNumeric !== b.batchNumeric) return a.batchNumeric - b.batchNumeric;
+  return a.label.localeCompare(b.label);
+}
+
+export function buildThroughputMatrix(experiments: ExperimentMeta[]): QueryPaper[] {
+  const byQuery = new Map<string, ExperimentMeta[]>();
+  for (const exp of experiments) {
+    if (!exp.querySuffix) continue;
+    const list = byQuery.get(exp.querySuffix) ?? [];
+    list.push(exp);
+    byQuery.set(exp.querySuffix, list);
+  }
+
+  const papers: QueryPaper[] = [];
+  const sortedQueries = Array.from(byQuery.keys()).sort();
+
+  for (const query of sortedQueries) {
+    const expsForQuery = byQuery.get(query)!;
+    const sections: BufferedSection[] = [true, false].map((buffered) => {
+      const expsForBuf = expsForQuery.filter((e) => e.buffered === buffered);
+      const charts: ChartCell[] = OPT_MODES.map((optMode) =>
+        buildChartCell(
+          optMode,
+          expsForBuf.filter((e) => e.optMode === optMode)
+        )
+      );
+      return { buffered, charts };
+    });
+    papers.push({ query, sections });
+  }
+
+  return papers;
+}
+
+function buildChartCell(optMode: OptMode, exps: ExperimentMeta[]): ChartCell {
+  const tickKeyByLabel = new Map<string, TickSortKey>();
+  const barsPerTick: Record<string, IterationBar[]> = {};
+
+  for (const exp of exps) {
+    const tick = bpsBatchTickLabel(exp.bpsLabel, exp.tuplesPerBatchLabel);
+    if (!tickKeyByLabel.has(tick)) {
+      tickKeyByLabel.set(tick, {
+        label: tick,
+        bpsNumeric: parseBpsNumeric(exp.bpsLabel),
+        batchNumeric: parseBatchNumeric(exp.tuplesPerBatchLabel),
+      });
+      barsPerTick[tick] = [];
+    }
+    exp.iterations.forEach((itr, idx) => {
+      const summary = summarizeIteration(itr);
+      barsPerTick[tick].push({
+        expDir: exp.dirName,
+        itrLabel: itr.iterationLabel,
+        iterationIndex: idx,
+        throughputMiBps: mbpsToMiBps(summary.throughputMBps),
+      });
+    });
+  }
+
+  const ticks = Array.from(tickKeyByLabel.values()).sort(compareTicks).map((t) => t.label);
+  const maxBarsPerTick = ticks.reduce(
+    (acc, tick) => Math.max(acc, barsPerTick[tick]?.length ?? 0),
+    0
+  );
+  return {
+    optMode,
+    ticks,
+    barsPerTick,
+    maxBarsPerTick,
+    isEmpty: ticks.length === 0,
+  };
+}

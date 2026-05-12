@@ -1,0 +1,100 @@
+import { useMemo, useState } from "react";
+import { useExperimentStore } from "../store/experiments";
+import { buildThroughputMatrix } from "../lib/throughputMatrix";
+import { IterationBarChart } from "../components/charts/IterationBarChart";
+
+const OPT_LABELS: Record<string, string> = {
+  comp: "comp",
+  enc: "enc",
+  comp_enc: "comp + enc",
+  none: "none",
+};
+
+export function ThroughputChartsPage() {
+  const experiments = useExperimentStore((s) => s.experiments);
+  const papers = useMemo(() => buildThroughputMatrix(experiments), [experiments]);
+
+  const [selectedQuery, setSelectedQuery] = useState<string | null>(null);
+
+  const activeQuery =
+    selectedQuery && papers.some((p) => p.query === selectedQuery)
+      ? selectedQuery
+      : papers[0]?.query ?? null;
+  const activePaper = papers.find((p) => p.query === activeQuery) ?? null;
+
+  if (experiments.length === 0) {
+    return (
+      <div className="px-8 py-12 max-w-3xl mx-auto">
+        <h1 className="text-2xl font-semibold text-white">No experiments loaded</h1>
+        <p className="mt-2 text-[var(--color-muted)]">Open a folder first.</p>
+      </div>
+    );
+  }
+
+  if (papers.length === 0) {
+    return (
+      <div className="px-8 py-12 max-w-3xl mx-auto">
+        <h1 className="text-2xl font-semibold text-white">No queryable experiments</h1>
+        <p className="mt-2 text-[var(--color-muted)]">
+          None of the loaded experiments have a recognised query suffix.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 flex flex-col gap-5">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-white">Throughput by config</h1>
+          <p className="text-xs text-[var(--color-muted)] mt-1">
+            Per-iteration source throughput, grouped by buffered/unbuffered and opt-mode.
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-[var(--color-muted)] mr-2">query:</span>
+          {papers.map((p) => {
+            const active = p.query === activeQuery;
+            return (
+              <button
+                key={p.query}
+                onClick={() => setSelectedQuery(p.query)}
+                className={`px-3 py-1 rounded-md border text-xs ${
+                  active
+                    ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-white"
+                    : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-white"
+                }`}
+              >
+                {p.query}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {activePaper && (
+        <div className="flex flex-col gap-5">
+          {activePaper.sections.map((section) => (
+            <section
+              key={section.buffered ? "buffered" : "unbuffered"}
+              className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)]/40 p-4"
+            >
+              <h2 className="text-sm font-medium text-white mb-3">
+                {section.buffered ? "Buffered" : "Unbuffered"}
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                {section.charts.map((cell) => (
+                  <IterationBarChart
+                    key={cell.optMode}
+                    cell={cell}
+                    title={OPT_LABELS[cell.optMode] ?? cell.optMode}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

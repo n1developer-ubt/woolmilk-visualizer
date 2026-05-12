@@ -4,6 +4,7 @@ import { OpenFolderPage } from "./routes/OpenFolderPage";
 import { ExperimentListPage } from "./routes/ExperimentListPage";
 import { ExperimentDetailPage } from "./routes/ExperimentDetailPage";
 import { IterationDetailPage } from "./routes/IterationDetailPage";
+import { ThroughputChartsPage } from "./routes/ThroughputChartsPage";
 
 export default function App() {
   return (
@@ -14,6 +15,7 @@ export default function App() {
           <Route path="experiments" element={<ExperimentListPage />} />
           <Route path="experiments/:expDir" element={<ExperimentDetailPage />} />
           <Route path="experiments/:expDir/:itr" element={<IterationDetailPage />} />
+          <Route path="charts" element={<ThroughputChartsPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
