@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import ReactECharts from "echarts-for-react";
-import { Link } from "react-router-dom";
-import type { ChartCell } from "../../lib/throughputMatrix";
+import { useNavigate } from "react-router-dom";
+import type { ChartCell, IterationBar } from "../../lib/throughputMatrix";
 import { batchColor } from "../../lib/colors";
 
 interface Props {
@@ -9,7 +9,16 @@ interface Props {
   title: string;
 }
 
+interface BarParam {
+  seriesName: string;
+  axisValue: string;
+  value: number | null;
+  data: { barMeta?: IterationBar };
+}
+
 export function IterationBarChart({ cell, title }: Props) {
+  const navigate = useNavigate();
+
   const option = useMemo(() => {
     if (cell.isEmpty) return null;
     const seriesIndices = Array.from({ length: cell.maxBarsPerTick }, (_, i) => i);
@@ -26,7 +35,8 @@ export function IterationBarChart({ cell, title }: Props) {
         };
       }),
       itemStyle: { color: batchColor(seriesIdx) },
-      emphasis: { focus: "series" as const },
+      emphasis: { focus: "series" as const, scale: false },
+      cursor: "pointer",
     }));
 
     return {
@@ -37,12 +47,7 @@ export function IterationBarChart({ cell, title }: Props) {
         borderColor: "#262a36",
         textStyle: { color: "#e4e6ee" },
         formatter: (params: unknown) => {
-          const arr = params as Array<{
-            seriesName: string;
-            axisValue: string;
-            value: number | null;
-            data: { barMeta?: { expDir: string; itrLabel: string } };
-          }>;
+          const arr = params as BarParam[];
           if (arr.length === 0) return "";
           const tick = arr[0].axisValue;
           const lines = [`<div style="font-weight:600">${tick}</div>`];
@@ -55,6 +60,7 @@ export function IterationBarChart({ cell, title }: Props) {
               `<div>${p.seriesName} · ${itr} — ${p.value.toFixed(2)} MiB/s<br/><span style="opacity:.6;font-size:11px">${dir}</span></div>`
             );
           }
+          lines.push(`<div style="opacity:.5;font-size:10px;margin-top:4px">click a bar to open</div>`);
           return lines.join("");
         },
       },
@@ -87,9 +93,22 @@ export function IterationBarChart({ cell, title }: Props) {
     };
   }, [cell]);
 
+  const onEvents = useMemo(
+    () => ({
+      click: (params: { data?: { barMeta?: IterationBar } }) => {
+        const meta = params?.data?.barMeta;
+        if (!meta) return;
+        navigate(
+          `/experiments/${encodeURIComponent(meta.expDir)}/${encodeURIComponent(meta.itrLabel)}`
+        );
+      },
+    }),
+    [navigate]
+  );
+
   if (cell.isEmpty || option === null) {
     return (
-      <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex flex-col h-[280px]">
+      <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex flex-col h-[320px]">
         <div className="text-xs font-medium text-white">{title}</div>
         <div className="flex-1 flex items-center justify-center text-xs text-[var(--color-muted)]">
           no experiments
@@ -98,38 +117,16 @@ export function IterationBarChart({ cell, title }: Props) {
     );
   }
 
-  const bars = Object.values(cell.barsPerTick).flat();
   return (
     <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex flex-col">
       <div className="text-xs font-medium text-white mb-1">{title}</div>
-      <ReactECharts option={option} style={{ height: 260, width: "100%" }} notMerge lazyUpdate />
-      <BarLinks bars={bars} />
-    </div>
-  );
-}
-
-function BarLinks({
-  bars,
-}: {
-  bars: Array<{ expDir: string; itrLabel: string }>;
-}) {
-  const uniqueDirs = Array.from(new Set(bars.map((b) => b.expDir))).slice(0, 6);
-  if (uniqueDirs.length === 0) return null;
-  return (
-    <div className="text-[10px] text-[var(--color-muted)] mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
-      {uniqueDirs.map((dir) => (
-        <Link
-          key={dir}
-          to={`/experiments/${encodeURIComponent(dir)}`}
-          className="hover:text-white underline-offset-2 hover:underline truncate max-w-[180px]"
-          title={dir}
-        >
-          {dir}
-        </Link>
-      ))}
-      {bars.length > 0 && uniqueDirs.length < new Set(bars.map((b) => b.expDir)).size && (
-        <span>…</span>
-      )}
+      <ReactECharts
+        option={option}
+        style={{ height: 320, width: "100%" }}
+        notMerge
+        lazyUpdate
+        onEvents={onEvents}
+      />
     </div>
   );
 }

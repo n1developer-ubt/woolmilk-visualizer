@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useExperimentStore } from "../store/experiments";
-import { buildThroughputMatrix } from "../lib/throughputMatrix";
+import { buildThroughputMatrix, sortTicks, type TickSortMode } from "../lib/throughputMatrix";
 import { IterationBarChart } from "../components/charts/IterationBarChart";
+import { formatQueryLabel } from "../lib/parseLabels";
 
 const OPT_LABELS: Record<string, string> = {
   comp: "comp",
@@ -15,6 +16,7 @@ export function ThroughputChartsPage() {
   const papers = useMemo(() => buildThroughputMatrix(experiments), [experiments]);
 
   const [selectedQuery, setSelectedQuery] = useState<string | null>(null);
+  const [sortMode, setSortMode] = useState<TickSortMode>("config");
 
   const activeQuery =
     selectedQuery && papers.some((p) => p.query === selectedQuery)
@@ -48,27 +50,42 @@ export function ThroughputChartsPage() {
         <div>
           <h1 className="text-xl font-semibold text-white">Throughput by config</h1>
           <p className="text-xs text-[var(--color-muted)] mt-1">
-            Per-iteration source throughput, grouped by buffered/unbuffered and opt-mode.
+            Per-iteration source throughput, grouped by buffered/unbuffered and opt-mode. Click any bar
+            to open the iteration detail.
           </p>
         </div>
-        <div className="flex items-center gap-1">
-          <span className="text-xs text-[var(--color-muted)] mr-2">query:</span>
-          {papers.map((p) => {
-            const active = p.query === activeQuery;
-            return (
-              <button
-                key={p.query}
-                onClick={() => setSelectedQuery(p.query)}
-                className={`px-3 py-1 rounded-md border text-xs ${
-                  active
-                    ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-white"
-                    : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-white"
-                }`}
-              >
-                {p.query}
-              </button>
-            );
-          })}
+
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-[var(--color-muted)] mr-2">query:</span>
+            {papers.map((p) => {
+              const active = p.query === activeQuery;
+              return (
+                <button
+                  key={p.query}
+                  onClick={() => setSelectedQuery(p.query)}
+                  className={`px-3 py-1 rounded-md border text-xs ${
+                    active
+                      ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-white"
+                      : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-white"
+                  }`}
+                  title={p.query}
+                >
+                  {formatQueryLabel(p.query)}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-[var(--color-muted)] mr-2">sort x:</span>
+            <SortPill active={sortMode === "config"} onClick={() => setSortMode("config")}>
+              bps/batch
+            </SortPill>
+            <SortPill active={sortMode === "throughput"} onClick={() => setSortMode("throughput")}>
+              throughput
+            </SortPill>
+          </div>
         </div>
       </div>
 
@@ -82,11 +99,11 @@ export function ThroughputChartsPage() {
               <h2 className="text-sm font-medium text-white mb-3">
                 {section.buffered ? "Buffered" : "Unbuffered"}
               </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {section.charts.map((cell) => (
                   <IterationBarChart
                     key={cell.optMode}
-                    cell={cell}
+                    cell={sortTicks(cell, sortMode)}
                     title={OPT_LABELS[cell.optMode] ?? cell.optMode}
                   />
                 ))}
@@ -96,5 +113,28 @@ export function ThroughputChartsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function SortPill({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`px-3 py-1 rounded-md border text-xs ${
+        active
+          ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-white"
+          : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-white"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

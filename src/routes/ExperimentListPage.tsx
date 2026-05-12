@@ -14,6 +14,7 @@ import { useExperimentStore } from "../store/experiments";
 import type { ExperimentMeta, OptMode } from "../types/domain";
 import { summarizeExperiment, type ExperimentSummary } from "../lib/experimentSummary";
 import { formatTimestamp, mbpsToMiBps } from "../lib/time";
+import { formatQueryLabel } from "../lib/parseLabels";
 
 interface Row {
   meta: ExperimentMeta;
@@ -38,7 +39,7 @@ export function ExperimentListPage() {
   const allOpt: OptMode[] = ["comp_enc", "comp", "enc", "none"];
 
   const [bpsFilter, setBpsFilter] = useState<Set<string>>(new Set());
-  const [bufferedFilter, setBufferedFilter] = useState<"all" | "buffered" | "unbuffered">("all");
+  const [bufferedFilter, setBufferedFilter] = useState<Set<"buffered" | "unbuffered">>(new Set());
   const [optFilter, setOptFilter] = useState<Set<OptMode>>(new Set());
   const [search, setSearch] = useState("");
   const [sorting, setSorting] = useState<SortingState>([{ id: "timestamp", desc: false }]);
@@ -47,13 +48,11 @@ export function ExperimentListPage() {
     () =>
       experiments
         .filter((e) => (bpsFilter.size === 0 ? true : bpsFilter.has(e.bpsLabel)))
-        .filter((e) =>
-          bufferedFilter === "all"
-            ? true
-            : bufferedFilter === "buffered"
-            ? e.buffered
-            : !e.buffered
-        )
+        .filter((e) => {
+          if (bufferedFilter.size === 0) return true;
+          const key = e.buffered ? "buffered" : "unbuffered";
+          return bufferedFilter.has(key);
+        })
         .filter((e) => (optFilter.size === 0 ? true : optFilter.has(e.optMode)))
         .filter((e) =>
           search.trim() === "" ? true : e.dirName.toLowerCase().includes(search.toLowerCase())
@@ -112,7 +111,7 @@ export function ExperimentListPage() {
         id: "query",
         header: "Query",
         accessorFn: (r) => r.meta.querySuffix ?? "",
-        cell: ({ getValue }) => (getValue() as string) || "—",
+        cell: ({ getValue }) => formatQueryLabel(getValue() as string),
       },
       {
         id: "iterations",
@@ -186,15 +185,17 @@ export function ExperimentListPage() {
           }}
         />
 
-        <select
-          value={bufferedFilter}
-          onChange={(e) => setBufferedFilter(e.target.value as typeof bufferedFilter)}
-          className="px-3 py-1.5 rounded-md bg-[var(--color-surface)] border border-[var(--color-border)]"
-        >
-          <option value="all">all</option>
-          <option value="buffered">buffered</option>
-          <option value="unbuffered">unbuffered</option>
-        </select>
+        <FilterChips
+          label="buffered"
+          options={["buffered", "unbuffered"] as const}
+          selected={bufferedFilter}
+          onToggle={(v) => {
+            const next = new Set(bufferedFilter);
+            if (next.has(v)) next.delete(v);
+            else next.add(v);
+            setBufferedFilter(next);
+          }}
+        />
 
         <FilterChips
           label="opt"

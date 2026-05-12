@@ -3,6 +3,7 @@ import { ArrowLeft, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useExperimentByDir } from "../store/experiments";
 import { summarizeIteration, summarizeExperiment } from "../lib/experimentSummary";
 import { formatBytes, formatTimestamp, formatMiBps, mbpsToMiBps } from "../lib/time";
+import { formatQueryLabel } from "../lib/parseLabels";
 
 export function ExperimentDetailPage() {
   const { expDir } = useParams();
@@ -40,6 +41,7 @@ export function ExperimentDetailPage() {
         <div className="text-xs text-[var(--color-muted)] mt-1">
           {formatTimestamp(meta.timestamp)} · bps={meta.bpsLabel} ·{" "}
           {meta.buffered ? "buffered" : "unbuffered"} · opt={meta.optMode}
+          {meta.querySuffix && ` · query=${formatQueryLabel(meta.querySuffix)}`}
         </div>
       </div>
 

@@ -5,6 +5,8 @@ import { bpsBatchTickLabel, parseBatchNumeric, parseBpsNumeric } from "./parseLa
 
 export const OPT_MODES: readonly OptMode[] = ["comp", "enc", "comp_enc", "none"] as const;
 
+export type TickSortMode = "config" | "throughput";
+
 export interface IterationBar {
   expDir: string;
   itrLabel: string;
@@ -40,6 +42,19 @@ function compareTicks(a: TickSortKey, b: TickSortKey): number {
   if (a.bpsNumeric !== b.bpsNumeric) return a.bpsNumeric - b.bpsNumeric;
   if (a.batchNumeric !== b.batchNumeric) return a.batchNumeric - b.batchNumeric;
   return a.label.localeCompare(b.label);
+}
+
+export function sortTicks(cell: ChartCell, mode: TickSortMode): ChartCell {
+  if (mode === "config" || cell.isEmpty) return cell;
+  const scored = cell.ticks.map((tick) => ({
+    tick,
+    score: (cell.barsPerTick[tick] ?? []).reduce(
+      (acc, bar) => Math.max(acc, bar.throughputMiBps),
+      0
+    ),
+  }));
+  scored.sort((a, b) => b.score - a.score);
+  return { ...cell, ticks: scored.map((s) => s.tick) };
 }
 
 export function buildThroughputMatrix(experiments: ExperimentMeta[]): QueryPaper[] {

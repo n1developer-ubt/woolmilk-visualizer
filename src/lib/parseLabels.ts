@@ -27,3 +27,12 @@ export function bpsBatchTickLabel(
 ): string {
   return batchLabel ? `${bpsLabel}/${batchLabel}` : bpsLabel;
 }
+
+export function formatQueryLabel(suffix: string | undefined | null): string {
+  if (!suffix) return "—";
+  const gt = /^gt(.+)$/.exec(suffix);
+  if (gt) return `> ${gt[1]}`;
+  const lt = /^lt(.+)$/.exec(suffix);
+  if (lt) return `< ${lt[1]}`;
+  return suffix;
+}

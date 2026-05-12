@@ -8,7 +8,7 @@ import type {
   StreamRun,
 } from "../types/domain";
 import { OPT_MODES, buildThroughputMatrix } from "./throughputMatrix";
-import { parseBatchNumeric, parseBpsNumeric } from "./parseLabels";
+import { formatQueryLabel, parseBatchNumeric, parseBpsNumeric } from "./parseLabels";
 
 function source(start: number, end: number, bytes: number): SourceStreamEntry {
   return {
@@ -105,6 +105,24 @@ describe("parseBpsNumeric", () => {
   it("returns +inf for unparseable", () => {
     expect(parseBpsNumeric("")).toBe(Number.POSITIVE_INFINITY);
     expect(parseBpsNumeric(null)).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+describe("formatQueryLabel", () => {
+  it("maps gt prefix to >", () => {
+    expect(formatQueryLabel("gtH")).toBe("> H");
+    expect(formatQueryLabel("gtm")).toBe("> m");
+  });
+  it("maps lt prefix to <", () => {
+    expect(formatQueryLabel("ltH")).toBe("< H");
+  });
+  it("returns suffix as-is when no prefix matches", () => {
+    expect(formatQueryLabel("other")).toBe("other");
+  });
+  it("returns em-dash when missing", () => {
+    expect(formatQueryLabel(undefined)).toBe("—");
+    expect(formatQueryLabel(null)).toBe("—");
+    expect(formatQueryLabel("")).toBe("—");
   });
 });
 

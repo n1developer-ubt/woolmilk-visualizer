@@ -7,6 +7,7 @@ import { StageBreakdown } from "../components/charts/StageBreakdown";
 import { IterationMetricsBox } from "../components/IterationMetricsBox";
 import { BatchCountCards } from "../components/BatchCountCards";
 import { BatchTable } from "../components/tables/BatchTable";
+import { formatQueryLabel } from "../lib/parseLabels";
 
 export function IterationDetailPage() {
   const { expDir, itr } = useParams();
@@ -42,7 +43,7 @@ export function IterationDetailPage() {
           <div className="text-xs text-[var(--color-muted)]">
             bps={meta.bpsLabel} · {meta.buffered ? "buffered" : "unbuffered"} · opt={meta.optMode}
             {meta.tuplesPerBatchLabel && ` · batch=${meta.tuplesPerBatchLabel}`}
-            {meta.querySuffix && ` · query=${meta.querySuffix}`}
+            {meta.querySuffix && ` · query=${formatQueryLabel(meta.querySuffix)}`}
           </div>
         </div>
       </div>
