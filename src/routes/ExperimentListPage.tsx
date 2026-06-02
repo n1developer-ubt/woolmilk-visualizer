@@ -36,11 +36,19 @@ export function ExperimentListPage() {
     () => Array.from(new Set(experiments.map((e) => e.bpsLabel))).sort(),
     [experiments]
   );
+  const allQueries = useMemo(
+    () =>
+      Array.from(
+        new Set(experiments.map((e) => e.querySuffix).filter((q): q is string => !!q))
+      ).sort(),
+    [experiments]
+  );
   const allOpt: OptMode[] = ["comp_enc", "comp", "enc", "none"];
 
   const [bpsFilter, setBpsFilter] = useState<Set<string>>(new Set());
   const [bufferedFilter, setBufferedFilter] = useState<Set<"buffered" | "unbuffered">>(new Set());
   const [optFilter, setOptFilter] = useState<Set<OptMode>>(new Set());
+  const [queryFilter, setQueryFilter] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const [sorting, setSorting] = useState<SortingState>([{ id: "timestamp", desc: false }]);
 
@@ -55,10 +63,13 @@ export function ExperimentListPage() {
         })
         .filter((e) => (optFilter.size === 0 ? true : optFilter.has(e.optMode)))
         .filter((e) =>
+          queryFilter.size === 0 ? true : e.querySuffix ? queryFilter.has(e.querySuffix) : false
+        )
+        .filter((e) =>
           search.trim() === "" ? true : e.dirName.toLowerCase().includes(search.toLowerCase())
         )
         .map((meta) => ({ meta, summary: summarizeExperiment(meta) })),
-    [experiments, bpsFilter, bufferedFilter, optFilter, search]
+    [experiments, bpsFilter, bufferedFilter, optFilter, queryFilter, search]
   );
 
   const columns = useMemo<ColumnDef<Row>[]>(
@@ -209,6 +220,21 @@ export function ExperimentListPage() {
           }}
           renderLabel={(v) => OPT_LABELS[v as OptMode]}
         />
+
+        {allQueries.length > 0 && (
+          <FilterChips
+            label="query"
+            options={allQueries}
+            selected={queryFilter}
+            onToggle={(v) => {
+              const next = new Set(queryFilter);
+              if (next.has(v)) next.delete(v);
+              else next.add(v);
+              setQueryFilter(next);
+            }}
+            renderLabel={(v) => formatQueryLabel(v)}
+          />
+        )}
       </div>
 
       <div className="overflow-auto rounded-md border border-[var(--color-border)]">

@@ -7,6 +7,7 @@ import { batchColor } from "../../lib/colors";
 interface Props {
   cell: ChartCell;
   title: string;
+  yMax?: number;
 }
 
 interface BarParam {
@@ -16,7 +17,7 @@ interface BarParam {
   data: { barMeta?: IterationBar };
 }
 
-export function IterationBarChart({ cell, title }: Props) {
+export function IterationBarChart({ cell, title, yMax }: Props) {
   const navigate = useNavigate();
 
   const option = useMemo(() => {
@@ -87,11 +88,13 @@ export function IterationBarChart({ cell, title }: Props) {
         nameTextStyle: { color: "#8a90a3" },
         axisLabel: { color: "#8a90a3", formatter: (v: number) => v.toFixed(0) },
         splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } },
+        min: 0,
+        max: yMax ?? null,
       },
       series,
       animation: false,
     };
-  }, [cell]);
+  }, [cell, yMax]);
 
   const onEvents = useMemo(
     () => ({

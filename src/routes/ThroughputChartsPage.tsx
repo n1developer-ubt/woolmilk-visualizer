@@ -24,6 +24,23 @@ export function ThroughputChartsPage() {
       : papers[0]?.query ?? null;
   const activePaper = papers.find((p) => p.query === activeQuery) ?? null;
 
+  const sharedYMax = useMemo(() => {
+    if (!activePaper) return undefined;
+    let max = 0;
+    for (const section of activePaper.sections) {
+      for (const cell of section.charts) {
+        for (const bars of Object.values(cell.barsPerTick)) {
+          for (const bar of bars) {
+            if (bar.throughputMiBps > max) max = bar.throughputMiBps;
+          }
+        }
+      }
+    }
+    if (max === 0) return undefined;
+    const step = niceStep(max);
+    return Math.ceil(max / step) * step;
+  }, [activePaper]);
+
   if (experiments.length === 0) {
     return (
       <div className="px-8 py-12 max-w-3xl mx-auto">
@@ -105,6 +122,7 @@ export function ThroughputChartsPage() {
                     key={cell.optMode}
                     cell={sortTicks(cell, sortMode)}
                     title={OPT_LABELS[cell.optMode] ?? cell.optMode}
+                    yMax={sharedYMax}
                   />
                 ))}
               </div>
@@ -114,6 +132,16 @@ export function ThroughputChartsPage() {
       )}
     </div>
   );
+}
+
+function niceStep(max: number): number {
+  if (max <= 10) return 1;
+  if (max <= 50) return 5;
+  if (max <= 100) return 10;
+  if (max <= 500) return 50;
+  if (max <= 1000) return 100;
+  const order = Math.pow(10, Math.floor(Math.log10(max)));
+  return order;
 }
 
 function SortPill({
