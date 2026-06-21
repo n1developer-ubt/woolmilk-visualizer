@@ -4,7 +4,8 @@ export type TimePair = readonly [
   start: number,
   end: number,
   batchId?: string | null,
-  batchBytes?: number | null
+  batchBytes?: number | null,
+  compressedBytes?: number | null
 ];
 
 export interface ExperimentNameParts {
@@ -58,6 +59,8 @@ export interface SourceStreamEntry {
   sourceNodeId: number | null;
   sendTimes: TimePair[];
   totalBytes: number;
+  totalCompressedBytes?: number;
+  compressionRatio?: number;
   startTime: number;
   endTime: number;
   mbps: number;
@@ -73,6 +76,8 @@ export interface ProcessingStreamEntry {
   threadId: number | null;
   inputBytes: number;
   outputBytes: number;
+  outputCompressedBytes?: number;
+  outputCompressionRatio?: number;
   inputRows?: number;
   outputRows?: number;
   filteredRatio: number;

@@ -32,6 +32,7 @@ export function parseSourceLog(text: string, fileName: string, filePath: string)
           p[1],
           (p[2] ?? null) as string | null,
           ((p as unknown[])[3] ?? null) as number | null,
+          ((p as unknown[])[4] ?? null) as number | null,
         ] as const
     );
     entries.push({
@@ -41,6 +42,8 @@ export function parseSourceLog(text: string, fileName: string, filePath: string)
       sourceNodeId: raw.source_node_id ?? null,
       sendTimes,
       totalBytes: raw.total_bytes ?? 0,
+      totalCompressedBytes: raw.total_compressed_bytes ?? undefined,
+      compressionRatio: raw.compression_ratio ?? undefined,
       startTime: raw.start_time,
       endTime: raw.end_time,
       mbps: parseFloatLike(raw.mbps),

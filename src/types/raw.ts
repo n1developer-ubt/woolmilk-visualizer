@@ -1,7 +1,8 @@
 export type RawTimePair =
   | [number, number]
   | [number, number, string | null]
-  | [number, number, string | null, number | null];
+  | [number, number, string | null, number | null]
+  | [number, number, string | null, number | null, number | null];
 
 export interface RawSourceLog {
   thread: number;
@@ -10,6 +11,8 @@ export interface RawSourceLog {
   source_node_id: number | null;
   send_times: RawTimePair[];
   total_bytes: number;
+  total_compressed_bytes?: number | null;
+  compression_ratio?: number | null;
   start_time: number;
   end_time: number;
   gbps: string;
@@ -23,6 +26,8 @@ export interface RawProcessingLog {
   thread_id: number | null;
   input_bytes: number;
   output_bytes?: number;
+  output_compressed_bytes?: number | null;
+  output_compression_ratio?: number | null;
   received_bytes?: number;
   input_rows?: number;
   output_rows?: number;

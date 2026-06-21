@@ -29,6 +29,7 @@ export function parseProcessingJson(text: string, fileName: string, filePath: st
           p[1],
           (p[2] ?? null) as string | null,
           ((p as unknown[])[3] ?? null) as number | null,
+          ((p as unknown[])[4] ?? null) as number | null,
         ] as const
     );
     const totalTime = r.total_time ?? r.duration ?? 0;
@@ -42,6 +43,8 @@ export function parseProcessingJson(text: string, fileName: string, filePath: st
       threadId: r.thread_id ?? null,
       inputBytes: r.input_bytes ?? 0,
       outputBytes,
+      outputCompressedBytes: r.output_compressed_bytes ?? undefined,
+      outputCompressionRatio: r.output_compression_ratio ?? undefined,
       inputRows: r.input_rows,
       outputRows: r.output_rows,
       filteredRatio: r.filtered_ratio ?? 0,

@@ -18,6 +18,7 @@ interface Row {
   batchIdx: number;
   batchId: string | null;
   batchBytes: number | null;
+  compressedBytes: number | null;
   startSec: number;
   endSec: number;
   durationMs: number;
@@ -35,13 +36,14 @@ export function BatchTable({ iteration }: Props) {
     for (const s of iteration.streams) {
       const stream = `src ${s.sourceNodeId} t${s.threadId}`;
       if (s.source) {
-        s.source.sendTimes.forEach(([a, b, bid, bytes], i) => {
+        s.source.sendTimes.forEach(([a, b, bid, bytes, comp], i) => {
           out.push({
             stream,
             role: "source",
             batchIdx: i,
             batchId: bid ?? null,
             batchBytes: bytes ?? null,
+            compressedBytes: comp ?? null,
             startSec: a - t0,
             endSec: b - t0,
             durationMs: (b - a) * 1000,
@@ -49,13 +51,14 @@ export function BatchTable({ iteration }: Props) {
         });
       }
       if (s.processing) {
-        s.processing.forwardTimes.forEach(([a, b, bid, bytes], i) => {
+        s.processing.forwardTimes.forEach(([a, b, bid, bytes, comp], i) => {
           out.push({
             stream,
             role: "processing",
             batchIdx: i,
             batchId: bid ?? null,
             batchBytes: bytes ?? null,
+            compressedBytes: comp ?? null,
             startSec: a - t0,
             endSec: b - t0,
             durationMs: (b - a) * 1000,
@@ -70,6 +73,7 @@ export function BatchTable({ iteration }: Props) {
             batchIdx: i,
             batchId: bid ?? null,
             batchBytes: bytes ?? null,
+            compressedBytes: null,
             startSec: a - t0,
             endSec: b - t0,
             durationMs: (b - a) * 1000,
@@ -111,6 +115,26 @@ export function BatchTable({ iteration }: Props) {
         cell: ({ getValue }) => {
           const v = getValue() as number | null;
           return v == null ? "—" : formatBytes(v);
+        },
+      },
+      {
+        accessorKey: "compressedBytes",
+        header: "Compressed",
+        cell: ({ getValue }) => {
+          const v = getValue() as number | null;
+          return v == null ? "—" : formatBytes(v);
+        },
+      },
+      {
+        id: "ratio",
+        header: "Ratio",
+        accessorFn: (r) =>
+          r.batchBytes != null && r.compressedBytes != null && r.compressedBytes > 0
+            ? r.batchBytes / r.compressedBytes
+            : null,
+        cell: ({ getValue }) => {
+          const v = getValue() as number | null;
+          return v == null ? "—" : `${v.toFixed(2)}×`;
         },
       },
       {

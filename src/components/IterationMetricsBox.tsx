@@ -14,6 +14,11 @@ interface Aggregate {
   filteredRatioRows: number;
   minSourceStart: number;
   maxSinkEnd: number;
+  totalSentCompressed: number;
+  sourceCompressionKnown: boolean;
+  totalProcOut: number;
+  totalProcOutCompressed: number;
+  procCompressionKnown: boolean;
 }
 
 function aggregate(iteration: IterationRun): Aggregate {
@@ -24,11 +29,20 @@ function aggregate(iteration: IterationRun): Aggregate {
   let rowsKnown = false;
   let minSourceStart = Number.POSITIVE_INFINITY;
   let maxSinkEnd = 0;
+  let totalSentCompressed = 0;
+  let sourceCompressionKnown = false;
+  let totalProcOut = 0;
+  let totalProcOutCompressed = 0;
+  let procCompressionKnown = false;
 
   for (const s of iteration.streams) {
     if (s.source) {
       totalSent += s.source.totalBytes;
       if (s.source.startTime < minSourceStart) minSourceStart = s.source.startTime;
+      if (typeof s.source.totalCompressedBytes === "number") {
+        totalSentCompressed += s.source.totalCompressedBytes;
+        sourceCompressionKnown = true;
+      }
     }
     if (s.sink) {
       totalReceived += s.sink.receivedBytes;
@@ -42,6 +56,11 @@ function aggregate(iteration: IterationRun): Aggregate {
       totalInputRows += s.processing.inputRows;
       totalOutputRows += s.processing.outputRows;
       rowsKnown = true;
+    }
+    if (s.processing && typeof s.processing.outputCompressedBytes === "number") {
+      totalProcOut += s.processing.outputBytes;
+      totalProcOutCompressed += s.processing.outputCompressedBytes;
+      procCompressionKnown = true;
     }
   }
 
@@ -60,6 +79,11 @@ function aggregate(iteration: IterationRun): Aggregate {
     filteredRatioRows,
     minSourceStart,
     maxSinkEnd,
+    totalSentCompressed,
+    sourceCompressionKnown,
+    totalProcOut,
+    totalProcOutCompressed,
+    procCompressionKnown,
   };
 }
 
@@ -69,6 +93,12 @@ export function IterationMetricsBox({ iteration }: Props) {
   const endToEndSpan = Math.max(0, a.maxSinkEnd - a.minSourceStart);
   const totalThroughputMBps =
     endToEndSpan > 0 ? a.totalSent / (endToEndSpan * 1_000_000) : 0;
+  const sourceStreamCount = iteration.streams.filter((s) => s.source).length;
+  const procStreamCount = iteration.streams.filter(
+    (s) => s.processing && typeof s.processing.outputCompressedBytes === "number"
+  ).length;
+  const acrossSourceLabel = `summed across ${sourceStreamCount} source stream${sourceStreamCount === 1 ? "" : "s"}`;
+  const acrossProcLabel = `summed across ${procStreamCount} processing stream${procStreamCount === 1 ? "" : "s"}`;
 
   return (
     <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
@@ -82,6 +112,64 @@ export function IterationMetricsBox({ iteration }: Props) {
           value={formatMiBps(totalThroughputMBps)}
           sub={`source bytes / (last sink end − first source start) = ${endToEndSpan.toFixed(2)} s`}
         />
+      </div>
+
+      <h4 className="text-xs font-medium text-[var(--color-muted)] mt-5 mb-2 uppercase tracking-wide">
+        Compression (IPC payload size)
+      </h4>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 text-sm">
+        {a.sourceCompressionKnown ? (
+          <>
+            <Metric
+              label="Source uncompressed"
+              value={formatBytes(a.totalSent)}
+              sub={acrossSourceLabel}
+            />
+            <Metric
+              label="Source on wire"
+              value={formatBytes(a.totalSentCompressed)}
+              sub={acrossSourceLabel}
+            />
+            <Metric
+              label="Source ratio"
+              value={
+                a.totalSentCompressed > 0
+                  ? `${(a.totalSent / a.totalSentCompressed).toFixed(2)}×`
+                  : "—"
+              }
+              sub={`saved ${formatBytes(Math.max(0, a.totalSent - a.totalSentCompressed))}`}
+            />
+          </>
+        ) : (
+          <Metric
+            label="Source ratio (legacy log)"
+            value="—"
+            sub="re-run with the updated source node to record payload sizes"
+          />
+        )}
+        {a.procCompressionKnown && (
+          <>
+            <Metric
+              label="Proc output uncompressed"
+              value={formatBytes(a.totalProcOut)}
+              sub={acrossProcLabel}
+            />
+            <Metric
+              label="Proc output on wire"
+              value={formatBytes(a.totalProcOutCompressed)}
+              sub={acrossProcLabel}
+            />
+            <Metric
+              label="Proc output ratio"
+              value={
+                a.totalProcOutCompressed > 0
+                  ? `${(a.totalProcOut / a.totalProcOutCompressed).toFixed(2)}×`
+                  : "—"
+              }
+              sub={`saved ${formatBytes(Math.max(0, a.totalProcOut - a.totalProcOutCompressed))}`}
+            />
+          </>
+        )}
       </div>
 
       <h4 className="text-xs font-medium text-[var(--color-muted)] mt-5 mb-2 uppercase tracking-wide">
