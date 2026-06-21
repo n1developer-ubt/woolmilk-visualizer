@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { BarChart3, FolderOpen, ListTree, RefreshCw } from "lucide-react";
+import { BarChart3, FolderOpen, ListTree, Network, RefreshCw } from "lucide-react";
 import { useExperimentStore } from "../store/experiments";
 
 const linkBase =
@@ -43,6 +43,14 @@ export function Layout() {
             }
           >
             <BarChart3 size={16} /> Throughput charts
+          </NavLink>
+          <NavLink
+            to="/config"
+            className={({ isActive }) =>
+              `${linkBase} ${isActive ? "bg-[var(--color-accent-soft)] text-white" : "text-[var(--color-muted)]"}`
+            }
+          >
+            <Network size={16} /> Config creator
           </NavLink>
         </nav>
 
