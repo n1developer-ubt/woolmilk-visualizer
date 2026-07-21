@@ -1,5 +1,11 @@
 import type { OptMode } from "./domain";
 
+export type Compression = "zstd" | "lz4";
+export type Encoding = "dictionary";
+
+export const COMPRESSION_OPTIONS: Compression[] = ["zstd", "lz4"];
+export const ENCODING_OPTIONS: Encoding[] = ["dictionary"];
+
 export interface RemoteServerConfig {
   username: string;
   base_dir: string;
@@ -13,11 +19,19 @@ export interface SinkNodeConfig {
   result_folder?: string;
 }
 
+export interface QueryResultSchema {
+  fields: { name: string; type: string }[];
+}
+
 export interface ProcessingNodeConfig {
   server_address: string;
-  query?: string;
   forward_node: string;
-  query_result_schema?: { fields: { name: string; type: string }[] };
+  query?: string;
+  query_result_schema?: QueryResultSchema;
+  compression?: Compression | null;
+  encoding?: Encoding | null;
+  use_buffering?: boolean;
+  tuples_per_batch?: number;
 }
 
 export interface SourceNodeConfig {
@@ -31,10 +45,9 @@ export interface SourceNodeConfig {
   store_input?: boolean;
   input_folder?: string;
   generator_executable?: string;
-  use_compression?: boolean;
-  use_dictionary_encoding?: boolean;
-  use_buffering?: boolean;
   batches_per_second?: string;
+  compression?: Compression | null;
+  encoding?: Encoding | null;
 }
 
 export interface ClusterConfig {
@@ -44,20 +57,27 @@ export interface ClusterConfig {
   source_nodes: SourceNodeConfig[];
 }
 
-export interface OverriddenParams {
-  use_compression?: boolean;
-  use_dictionary_encoding?: boolean;
+/** runtime config pushed per-address during a benchmark experiment. */
+export interface RuntimeConfig {
+  compression?: Compression | null;
+  encoding?: Encoding | null;
   use_buffering?: boolean;
-  batches_per_second?: string;
   tuples_per_batch?: number;
-  overall_tuples?: number;
+  query?: string;
+  query_result_schema?: QueryResultSchema;
 }
 
+/** named set of per-address runtime configs: name -> address -> RuntimeConfig. */
+export type NodeConfigs = Record<string, Record<string, RuntimeConfig>>;
+
 export interface BenchmarkExperiment {
-  name: string;
-  iterations: number;
+  name?: string;
   included_nodes: number[];
-  overridden_params: OverriddenParams[];
+  iterations: number;
+  /** references a key in the top-level node_configs map. */
+  node_config?: string;
+  /** per-included-source partial SourceNode overrides (e.g. batches_per_second, processing_nodes). */
+  source_overrides?: Partial<SourceNodeConfig>[];
 }
 
 export interface ClusterReferenceNode {
@@ -67,14 +87,17 @@ export interface ClusterReferenceNode {
 
 export interface BenchmarkConfig {
   source_nodes: SourceNodeConfig[];
-  source_nodes_experiments: BenchmarkExperiment[];
+  experiments: BenchmarkExperiment[];
+  node_configs: NodeConfigs;
   cluster_nodes: ClusterReferenceNode[];
 }
 
 export type DerivedOptMode = OptMode;
-export function deriveOptMode(p: OverriddenParams): DerivedOptMode {
-  const c = !!p.use_compression;
-  const e = !!p.use_dictionary_encoding;
+
+/** opt mode from a runtime config's compression/encoding presence. */
+export function deriveOptMode(rc: Pick<RuntimeConfig, "compression" | "encoding">): DerivedOptMode {
+  const c = !!rc.compression;
+  const e = !!rc.encoding;
   if (c && e) return "comp_enc";
   if (c) return "comp";
   if (e) return "enc";

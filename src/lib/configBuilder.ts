@@ -3,6 +3,9 @@ import type {
   BenchmarkExperiment,
   ClusterConfig,
   ClusterReferenceNode,
+  Compression,
+  Encoding,
+  NodeConfigs,
   ProcessingNodeConfig,
   RemoteServerConfig,
   SinkNodeConfig,
@@ -30,16 +33,19 @@ export interface SourceNodeData {
   storeInput?: boolean;
   inputFolder?: string;
   generatorExecutable?: string;
-  useCompression?: boolean;
-  useDictionaryEncoding?: boolean;
-  useBuffering?: boolean;
   batchesPerSecond?: string;
+  compression?: Compression | null;
+  encoding?: Encoding | null;
 }
 
 export interface ProcessingNodeData {
   serverAddress: string;
   query?: string;
   queryResultSchema?: { fields: SchemaField[] };
+  compression?: Compression | null;
+  encoding?: Encoding | null;
+  useBuffering?: boolean;
+  tuplesPerBatch?: number;
 }
 
 export interface SinkNodeData {
@@ -68,6 +74,7 @@ export interface ImportResult {
   edges: BuilderEdge[];
   remoteServers: Record<string, RemoteServerConfig>;
   experiments: BenchmarkExperiment[];
+  nodeConfigs: NodeConfigs;
 }
 
 export interface ValidationIssue {
@@ -155,14 +162,28 @@ function toSourceConfig(node: BuilderNode, processingNodes: string[]): SourceNod
     server_address: d.serverAddress || undefined,
     step: d.step,
     deployment_server: d.deploymentServer || undefined,
-    store_input: d.storeInput,
+    store_input: d.storeInput || undefined,
     input_folder: d.inputFolder || undefined,
     generator_executable: d.generatorExecutable || undefined,
-    use_compression: d.useCompression,
-    use_dictionary_encoding: d.useDictionaryEncoding,
-    use_buffering: d.useBuffering,
     batches_per_second: d.batchesPerSecond || undefined,
+    compression: d.compression || undefined,
+    encoding: d.encoding || undefined,
   }) as SourceNodeConfig;
+}
+
+function toProcessingConfig(node: BuilderNode, forwardNode: string): ProcessingNodeConfig {
+  const d = node.data as ProcessingNodeData;
+  return prune({
+    server_address: d.serverAddress,
+    forward_node: forwardNode,
+    query: d.query || undefined,
+    query_result_schema:
+      d.queryResultSchema && d.queryResultSchema.fields.length > 0 ? d.queryResultSchema : undefined,
+    compression: d.compression || undefined,
+    encoding: d.encoding || undefined,
+    use_buffering: d.useBuffering || undefined,
+    tuples_per_batch: d.tuplesPerBatch ?? undefined,
+  }) as ProcessingNodeConfig;
 }
 
 // ---------- export: graph -> config ----------
@@ -183,18 +204,7 @@ export function graphToClusterConfig(
 
   const processing_nodes: ProcessingNodeConfig[] = nodes
     .filter((n) => n.type === "processing")
-    .map((n) => {
-      const d = n.data as ProcessingNodeData;
-      return prune({
-        server_address: d.serverAddress,
-        forward_node: forwardSinkForProcessing(n.id, nodes, edges) ?? "",
-        query: d.query || undefined,
-        query_result_schema:
-          d.queryResultSchema && d.queryResultSchema.fields.length > 0
-            ? d.queryResultSchema
-            : undefined,
-      }) as ProcessingNodeConfig;
-    });
+    .map((n) => toProcessingConfig(n, forwardSinkForProcessing(n.id, nodes, edges) ?? ""));
 
   const sink_nodes: SinkNodeConfig[] = nodes
     .filter((n) => n.type === "sink")
@@ -221,7 +231,8 @@ export function graphToClusterConfig(
 export function graphToBenchmarkConfig(
   nodes: BuilderNode[],
   edges: BuilderEdge[],
-  experiments: BenchmarkExperiment[]
+  experiments: BenchmarkExperiment[],
+  nodeConfigs: NodeConfigs
 ): BenchmarkConfig {
   const source_nodes = orderedSources(nodes).map((n) =>
     toSourceConfig(n, processingAddressesForSource(n.id, nodes, edges))
@@ -236,7 +247,7 @@ export function graphToBenchmarkConfig(
     server_address: addressOf(n),
   }));
 
-  return { source_nodes, source_nodes_experiments: experiments, cluster_nodes };
+  return { source_nodes, experiments, node_configs: nodeConfigs, cluster_nodes };
 }
 
 // ---------- import: config -> graph ----------
@@ -268,17 +279,16 @@ function sourceConfigToData(s: SourceNodeConfig): SourceNodeData {
     storeInput: s.store_input,
     inputFolder: s.input_folder,
     generatorExecutable: s.generator_executable,
-    useCompression: s.use_compression,
-    useDictionaryEncoding: s.use_dictionary_encoding,
-    useBuffering: s.use_buffering,
     batchesPerSecond: s.batches_per_second,
+    compression: s.compression,
+    encoding: s.encoding,
   };
 }
 
 /** build graph from explicit source/processing/sink node lists + their address links. */
 function buildGraph(
   sources: SourceNodeConfig[],
-  processings: { server_address: string; forward_node?: string; query?: string; query_result_schema?: { fields: SchemaField[] } }[],
+  processings: (Partial<ProcessingNodeConfig> & { server_address: string; forward_node?: string })[],
   sinks: SinkNodeConfig[]
 ): { nodes: BuilderNode[]; edges: BuilderEdge[] } {
   const nodes: BuilderNode[] = [];
@@ -298,6 +308,10 @@ function buildGraph(
       query: p.query,
       queryResultSchema:
         p.query_result_schema && p.query_result_schema.fields?.length ? p.query_result_schema : undefined,
+      compression: p.compression,
+      encoding: p.encoding,
+      useBuffering: p.use_buffering,
+      tuplesPerBatch: p.tuples_per_batch,
     };
     const n = makeNode("processing", data, i);
     nodes.push(n);
@@ -329,6 +343,35 @@ function buildGraph(
   return { nodes, edges };
 }
 
+/** lift any experiment-inline `config_by_address` into the shared node_configs map + a node_config ref. */
+function normalizeExperiments(
+  experiments: BenchmarkExperiment[],
+  nodeConfigs: NodeConfigs
+): { experiments: BenchmarkExperiment[]; nodeConfigs: NodeConfigs } {
+  const configs: NodeConfigs = { ...nodeConfigs };
+  const out = experiments.map((raw, i) => {
+    const e = raw as BenchmarkExperiment & {
+      config_by_address?: Record<string, unknown>;
+      overridden_params?: Partial<SourceNodeConfig>[];
+    };
+    const exp: BenchmarkExperiment = {
+      name: e.name,
+      included_nodes: e.included_nodes ?? [],
+      iterations: e.iterations ?? 1,
+      node_config: e.node_config,
+      // old `overridden_params` is read as source_overrides (same positional shape)
+      source_overrides: e.source_overrides ?? e.overridden_params,
+    };
+    if (!exp.node_config && e.config_by_address) {
+      const key = `${e.name ?? `experiment_${i}`}_inline`;
+      configs[key] = e.config_by_address as NodeConfigs[string];
+      exp.node_config = key;
+    }
+    return exp;
+  });
+  return { experiments: out, nodeConfigs: configs };
+}
+
 export function importConfig(text: string): ImportResult {
   const kind = detectConfigKind(text);
   if (kind === "benchmark") {
@@ -342,12 +385,13 @@ export function importConfig(text: string): ImportResult {
     }));
     const sinks: SinkNodeConfig[] = refSinks.map((s) => ({ server_address: s.server_address }));
     const { nodes, edges } = buildGraph(cfg.source_nodes, processings, sinks);
-    return { kind, nodes, edges, remoteServers: {}, experiments: cfg.source_nodes_experiments };
+    const norm = normalizeExperiments(cfg.experiments, cfg.node_configs);
+    return { kind, nodes, edges, remoteServers: {}, experiments: norm.experiments, nodeConfigs: norm.nodeConfigs };
   }
   if (kind === "cluster") {
     const cfg = parseClusterConfig(text);
     const { nodes, edges } = buildGraph(cfg.source_nodes, cfg.processing_nodes, cfg.sink_nodes);
-    return { kind, nodes, edges, remoteServers: cfg.remote_servers, experiments: [] };
+    return { kind, nodes, edges, remoteServers: cfg.remote_servers, experiments: [], nodeConfigs: {} };
   }
   throw new Error("Unrecognized config: not a cluster or benchmark config");
 }
@@ -357,7 +401,8 @@ export function importConfig(text: string): ImportResult {
 export function validateGraph(
   nodes: BuilderNode[],
   edges: BuilderEdge[],
-  experiments: BenchmarkExperiment[]
+  experiments: BenchmarkExperiment[],
+  nodeConfigs: NodeConfigs = {}
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
 
@@ -416,10 +461,13 @@ export function validateGraph(
         issues.push({ severity: "error", message: `${label}: included source index ${idx} out of range` });
       }
     }
-    if (exp.overridden_params && exp.overridden_params.length !== (exp.included_nodes?.length ?? 0)) {
+    if (exp.node_config && !nodeConfigs[exp.node_config]) {
+      issues.push({ severity: "error", message: `${label}: node_config "${exp.node_config}" not defined` });
+    }
+    if (exp.source_overrides && exp.source_overrides.length !== (exp.included_nodes?.length ?? 0)) {
       issues.push({
         severity: "warn",
-        message: `${label}: overridden_params (${exp.overridden_params.length}) != included_nodes (${exp.included_nodes?.length ?? 0})`,
+        message: `${label}: source_overrides (${exp.source_overrides.length}) != included_nodes (${exp.included_nodes?.length ?? 0})`,
       });
     }
   });

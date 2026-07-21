@@ -7,6 +7,7 @@ import {
   type SinkNodeData,
   type SourceNodeData,
 } from "../../lib/configBuilder";
+import { COMPRESSION_OPTIONS, ENCODING_OPTIONS } from "../../types/configs";
 
 interface Props {
   node: BuilderNode | null;
@@ -60,10 +61,9 @@ function SourceFields({ d, set }: { d: SourceNodeData; set: (p: Record<string, u
       <Text label="input_folder" value={d.inputFolder ?? ""} onChange={(v) => set({ inputFolder: v })} />
       <Text label="generator_executable" value={d.generatorExecutable ?? ""} onChange={(v) => set({ generatorExecutable: v })} />
       <NumOpt label="step" value={d.step} onChange={(v) => set({ step: v })} />
+      <OptSelect label="compression" value={d.compression ?? ""} options={COMPRESSION_OPTIONS} onChange={(v) => set({ compression: v || undefined })} />
+      <OptSelect label="encoding" value={d.encoding ?? ""} options={ENCODING_OPTIONS} onChange={(v) => set({ encoding: v || undefined })} />
       <Check label="store_input" checked={!!d.storeInput} onChange={(v) => set({ storeInput: v })} />
-      <Check label="use_compression" checked={!!d.useCompression} onChange={(v) => set({ useCompression: v })} />
-      <Check label="use_dictionary_encoding" checked={!!d.useDictionaryEncoding} onChange={(v) => set({ useDictionaryEncoding: v })} />
-      <Check label="use_buffering" checked={!!d.useBuffering} onChange={(v) => set({ useBuffering: v })} />
     </>
   );
 }
@@ -108,6 +108,10 @@ function ProcessingFields({ d, set }: { d: ProcessingNodeData; set: (p: Record<s
           </div>
         ))}
       </div>
+      <OptSelect label="compression" value={d.compression ?? ""} options={COMPRESSION_OPTIONS} onChange={(v) => set({ compression: v || undefined })} />
+      <OptSelect label="encoding" value={d.encoding ?? ""} options={ENCODING_OPTIONS} onChange={(v) => set({ encoding: v || undefined })} />
+      <NumOpt label="tuples_per_batch" value={d.tuplesPerBatch} onChange={(v) => set({ tuplesPerBatch: v })} />
+      <Check label="use_buffering" checked={!!d.useBuffering} onChange={(v) => set({ useBuffering: v })} />
     </>
   );
 }
@@ -166,6 +170,19 @@ function Select({ label, value, options, onChange }: { label: string; value: str
   return (
     <Wrap label={label}>
       <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
+        {options.map((o) => (
+          <option key={o} value={o}>{o}</option>
+        ))}
+      </select>
+    </Wrap>
+  );
+}
+
+function OptSelect({ label, value, options, onChange }: { label: string; value: string; options: readonly string[]; onChange: (v: string) => void }) {
+  return (
+    <Wrap label={label}>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
+        <option value="">none</option>
         {options.map((o) => (
           <option key={o} value={o}>{o}</option>
         ))}

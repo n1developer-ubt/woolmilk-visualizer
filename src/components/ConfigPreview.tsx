@@ -43,7 +43,7 @@ export function ConfigPreview({ cluster, benchmark }: Props) {
         referenceSinks={referenceSinks}
       />
 
-      {benchmark && benchmark.source_nodes_experiments.length > 0 && (
+      {benchmark && benchmark.experiments.length > 0 && (
         <ExperimentMatrix benchmark={benchmark} />
       )}
     </div>
@@ -258,7 +258,14 @@ function StreamFlow({
 }
 
 function ExperimentMatrix({ benchmark }: { benchmark: BenchmarkConfig }) {
-  const exps = benchmark.source_nodes_experiments;
+  const exps = benchmark.experiments;
+  // opt mode for a named node_config: first per-address runtime that sets compression/encoding.
+  const optModeFor = (name?: string) => {
+    if (!name) return deriveOptMode({});
+    const entries = Object.values(benchmark.node_configs?.[name] ?? {});
+    const rc = entries.find((e) => e.compression || e.encoding) ?? entries[0] ?? {};
+    return deriveOptMode(rc);
+  };
   return (
     <section className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
       <h3 className="text-sm font-medium text-white mb-3">
@@ -271,31 +278,22 @@ function ExperimentMatrix({ benchmark }: { benchmark: BenchmarkConfig }) {
               <th className="py-2 px-3 font-medium">Name</th>
               <th className="py-2 px-3 font-medium">Sources</th>
               <th className="py-2 px-3 font-medium">Iterations</th>
+              <th className="py-2 px-3 font-medium">node_config</th>
               <th className="py-2 px-3 font-medium">bps</th>
-              <th className="py-2 px-3 font-medium">Buffered</th>
-              <th className="py-2 px-3 font-medium">Compression</th>
-              <th className="py-2 px-3 font-medium">Dict encoding</th>
               <th className="py-2 px-3 font-medium">Opt mode</th>
             </tr>
           </thead>
           <tbody>
-            {exps.map((e, i) => {
-              const p = e.overridden_params?.[0] ?? {};
-              return (
-                <tr key={i} className="border-b border-[var(--color-border)] last:border-0">
-                  <td className="py-2 px-3 text-white">{e.name}</td>
-                  <td className="py-2 px-3 text-[var(--color-muted)]">
-                    {e.included_nodes?.join(",") ?? "—"}
-                  </td>
-                  <td className="py-2 px-3">{e.iterations}</td>
-                  <td className="py-2 px-3">{p.batches_per_second ?? "max"}</td>
-                  <td className="py-2 px-3">{p.use_buffering ? "yes" : "no"}</td>
-                  <td className="py-2 px-3">{p.use_compression ? "yes" : "no"}</td>
-                  <td className="py-2 px-3">{p.use_dictionary_encoding ? "yes" : "no"}</td>
-                  <td className="py-2 px-3 text-[var(--color-accent)]">{deriveOptMode(p)}</td>
-                </tr>
-              );
-            })}
+            {exps.map((e, i) => (
+              <tr key={i} className="border-b border-[var(--color-border)] last:border-0">
+                <td className="py-2 px-3 text-white">{e.name ?? `experiment ${i}`}</td>
+                <td className="py-2 px-3 text-[var(--color-muted)]">{e.included_nodes?.join(",") ?? "—"}</td>
+                <td className="py-2 px-3">{e.iterations}</td>
+                <td className="py-2 px-3 font-mono text-[var(--color-muted)]">{e.node_config ?? "—"}</td>
+                <td className="py-2 px-3">{e.source_overrides?.[0]?.batches_per_second ?? "max"}</td>
+                <td className="py-2 px-3 text-[var(--color-accent)]">{optModeFor(e.node_config)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

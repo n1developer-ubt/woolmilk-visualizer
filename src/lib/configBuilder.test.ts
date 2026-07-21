@@ -62,9 +62,12 @@ const BENCHMARK_LOCAL = {
       server_address: "127.0.0.1:8210",
     },
   ],
-  source_nodes_experiments: [
-    { included_nodes: [0], iterations: 2, overridden_params: [{ use_compression: true }], name: "comp_run" },
+  experiments: [
+    { name: "comp_run", included_nodes: [0], iterations: 2, node_config: "zstd", source_overrides: [{ batches_per_second: "10" }] },
   ],
+  node_configs: {
+    zstd: { "127.0.0.1:8815": { compression: "zstd", use_buffering: true, query: "SELECT * FROM nexmark_data" } },
+  },
   cluster_nodes: [
     { node_type: "processing", server_address: "127.0.0.1:8815" },
     { node_type: "processing", server_address: "127.0.0.1:8816" },
@@ -95,14 +98,27 @@ describe("importConfig + round-trip cluster", () => {
 });
 
 describe("importConfig + round-trip benchmark", () => {
-  it("round-trips source_nodes, experiments, cluster_nodes", () => {
+  it("round-trips source_nodes, experiments, node_configs, cluster_nodes", () => {
     const r = importConfig(JSON.stringify(BENCHMARK_LOCAL));
     expect(r.kind).toBe("benchmark");
-    expect(r.experiments).toEqual(BENCHMARK_LOCAL.source_nodes_experiments);
-    const out = graphToBenchmarkConfig(r.nodes, r.edges, r.experiments);
+    expect(r.experiments).toEqual(BENCHMARK_LOCAL.experiments);
+    expect(r.nodeConfigs).toEqual(BENCHMARK_LOCAL.node_configs);
+    const out = graphToBenchmarkConfig(r.nodes, r.edges, r.experiments, r.nodeConfigs);
     expect(out.source_nodes).toEqual(BENCHMARK_LOCAL.source_nodes);
     expect(out.cluster_nodes).toEqual(BENCHMARK_LOCAL.cluster_nodes);
-    expect(out.source_nodes_experiments).toEqual(BENCHMARK_LOCAL.source_nodes_experiments);
+    expect(out.experiments).toEqual(BENCHMARK_LOCAL.experiments);
+    expect(out.node_configs).toEqual(BENCHMARK_LOCAL.node_configs);
+  });
+
+  it("normalizes inline config_by_address into node_configs", () => {
+    const inline = {
+      source_nodes: [{ processing_nodes: ["127.0.0.1:8017"], stream: "nexmark_person", overall_tuples: 100, tuples_per_batch: 10, server_address: "127.0.0.1:8210" }],
+      experiments: [{ name: "x", included_nodes: [0], iterations: 1, config_by_address: { "127.0.0.1:8017": { compression: "lz4" } } }],
+      cluster_nodes: [{ node_type: "processing", server_address: "127.0.0.1:8017" }, { node_type: "sink", server_address: "127.0.0.1:8027" }],
+    };
+    const r = importConfig(JSON.stringify(inline));
+    expect(r.experiments[0].node_config).toBe("x_inline");
+    expect(r.nodeConfigs.x_inline["127.0.0.1:8017"].compression).toBe("lz4");
   });
 });
 
@@ -170,9 +186,15 @@ describe("validateGraph", () => {
   it("flags out-of-range experiment source index", () => {
     const { nodes, edges } = graph();
     const issues = validateGraph(nodes, edges, [
-      { name: "x", iterations: 1, included_nodes: [5], overridden_params: [{}] },
+      { name: "x", iterations: 1, included_nodes: [5], source_overrides: [{}] },
     ]);
     expect(issues.some((i) => i.message.includes("out of range"))).toBe(true);
+  });
+
+  it("flags an undefined node_config reference", () => {
+    const { nodes, edges } = graph();
+    const issues = validateGraph(nodes, edges, [{ name: "x", iterations: 1, included_nodes: [0], node_config: "missing" }], {});
+    expect(issues.some((i) => i.message.includes('node_config "missing" not defined'))).toBe(true);
   });
 });
 

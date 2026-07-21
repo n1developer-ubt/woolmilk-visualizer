@@ -9,6 +9,14 @@ interface Props {
 const inputCls =
   "rounded bg-[var(--color-surface-2)] border border-[var(--color-border)] px-2 py-1 text-xs text-white focus:border-[var(--color-accent)] outline-none";
 
+// sensible defaults matching woolmilk picocluster deployments
+const DEFAULT_SERVER: RemoteServerConfig = {
+  username: "picocluster",
+  base_dir: "/home/picocluster/woolmilk/woolmilk",
+  python_env: "/home/picocluster/woolmilk/venv",
+  ssh_port: 22,
+};
+
 export function RemoteServersPanel({ servers, onChange }: Props) {
   const entries = Object.entries(servers);
 
@@ -16,7 +24,7 @@ export function RemoteServersPanel({ servers, onChange }: Props) {
     let host = "host";
     let n = 1;
     while (servers[host]) host = `host${n++}`;
-    onChange({ ...servers, [host]: { username: "", base_dir: "", python_env: "" } });
+    onChange({ ...servers, [host]: { ...DEFAULT_SERVER } });
   };
 
   const remove = (host: string) => {

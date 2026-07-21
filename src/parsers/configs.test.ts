@@ -41,20 +41,19 @@ const CLUSTER_REMOTE = JSON.stringify({
       server_address: "192.168.2.60:8210",
     },
   ],
-  source_nodes_experiments: [
+  experiments: [
     {
       included_nodes: [0],
       iterations: 1,
-      overridden_params: [
-        {
-          use_compression: true,
-          use_dictionary_encoding: true,
-          use_buffering: true,
-        },
-      ],
+      node_config: "comp_enc",
       name: "maxbps_buffered_comp_enc",
     },
   ],
+  node_configs: {
+    comp_enc: {
+      "192.168.2.63:8815": { compression: "zstd", encoding: "dictionary", use_buffering: true },
+    },
+  },
   cluster_nodes: [
     { node_type: "processing", server_address: "192.168.2.63:8815" },
     { node_type: "sink", server_address: "192.168.2.65:8820" },
@@ -71,14 +70,15 @@ const BENCHMARK_LOCAL = JSON.stringify({
       server_address: "127.0.0.1:8210",
     },
   ],
-  source_nodes_experiments: [
+  experiments: [
     {
       included_nodes: [0, 1],
       iterations: 1,
-      overridden_params: [{}, {}],
+      source_overrides: [{}, {}],
       name: "maxbps_unbuffered_none",
     },
   ],
+  node_configs: {},
   cluster_nodes: [
     { node_type: "processing", server_address: "127.0.0.1:8815" },
     { node_type: "sink", server_address: "127.0.0.1:8820" },
@@ -123,12 +123,19 @@ describe("parseClusterConfig", () => {
 });
 
 describe("parseBenchmarkConfig", () => {
-  it("parses source_nodes templates, experiments, and cluster_nodes", () => {
+  it("parses source_nodes templates, experiments, node_configs, and cluster_nodes", () => {
     const b = parseBenchmarkConfig(BENCHMARK_LOCAL);
     expect(b.source_nodes).toHaveLength(1);
-    expect(b.source_nodes_experiments).toHaveLength(1);
-    expect(b.source_nodes_experiments[0].name).toBe("maxbps_unbuffered_none");
+    expect(b.experiments).toHaveLength(1);
+    expect(b.experiments[0].name).toBe("maxbps_unbuffered_none");
+    expect(b.node_configs).toEqual({});
     expect(b.cluster_nodes).toHaveLength(2);
     expect(b.cluster_nodes[0].node_type).toBe("processing");
+  });
+
+  it("reads node_configs and node_config refs", () => {
+    const b = parseBenchmarkConfig(CLUSTER_REMOTE);
+    expect(b.experiments[0].node_config).toBe("comp_enc");
+    expect(b.node_configs.comp_enc["192.168.2.63:8815"].compression).toBe("zstd");
   });
 });

@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { Database, Cpu, Download } from "lucide-react";
+import { Database, Cpu, HardDrive } from "lucide-react";
 import type {
   ProcessingNodeData,
   SinkNodeData,
@@ -88,7 +88,7 @@ export function ProcessingNode({ data, selected }: NodeProps) {
 export function SinkNode({ data, selected }: NodeProps) {
   const d = data as unknown as SinkNodeData;
   return (
-    <Shell accent={ROLE_COLOR.sink} icon={<Download size={13} />} title="sink" selected={selected}>
+    <Shell accent={ROLE_COLOR.sink} icon={<HardDrive size={13} />} title="sink" selected={selected}>
       <Addr value={d.serverAddress} />
       {d.resultFolder ? <Meta>{d.resultFolder}</Meta> : null}
       <Handle type="target" position={Position.Left} style={handleStyle} />

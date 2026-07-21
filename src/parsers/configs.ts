@@ -11,7 +11,8 @@ export function detectConfigKind(text: string): ConfigKind {
   }
   if (!raw || typeof raw !== "object") return "unknown";
   const obj = raw as Record<string, unknown>;
-  if (Array.isArray(obj.source_nodes_experiments) && obj.source_nodes_experiments.length > 0) {
+  const exps = obj.experiments ?? obj.source_nodes_experiments;
+  if (Array.isArray(exps) && exps.length > 0) {
     return "benchmark";
   }
   const procs = obj.processing_nodes;
@@ -37,11 +38,15 @@ export function parseClusterConfig(text: string): ClusterConfig {
 
 export function parseBenchmarkConfig(text: string): BenchmarkConfig {
   const raw = JSON.parse(text);
+  const experiments = Array.isArray(raw?.experiments)
+    ? raw.experiments
+    : Array.isArray(raw?.source_nodes_experiments)
+      ? raw.source_nodes_experiments
+      : [];
   return {
     source_nodes: Array.isArray(raw?.source_nodes) ? raw.source_nodes : [],
-    source_nodes_experiments: Array.isArray(raw?.source_nodes_experiments)
-      ? raw.source_nodes_experiments
-      : [],
+    experiments,
+    node_configs: raw?.node_configs && typeof raw.node_configs === "object" ? raw.node_configs : {},
     cluster_nodes: Array.isArray(raw?.cluster_nodes) ? raw.cluster_nodes : [],
   };
 }
