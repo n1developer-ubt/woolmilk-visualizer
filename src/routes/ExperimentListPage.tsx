@@ -13,7 +13,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { useExperimentStore } from "../store/experiments";
 import type { ExperimentMeta, OptMode } from "../types/domain";
 import { summarizeExperiment, type ExperimentSummary } from "../lib/experimentSummary";
-import { formatTimestamp, mbpsToMiBps } from "../lib/time";
+import { formatTimestamp } from "../lib/time";
 import { formatQueryLabel } from "../lib/parseLabels";
 
 interface Row {
@@ -137,9 +137,9 @@ export function ExperimentListPage() {
       },
       {
         id: "throughput",
-        header: "Throughput MiB/s",
-        accessorFn: (r) => mbpsToMiBps(r.summary.avgThroughputMBps),
-        cell: ({ row }) => mbpsToMiBps(row.original.summary.avgThroughputMBps).toFixed(2),
+        header: "Throughput MB/s",
+        accessorFn: (r) => r.summary.avgThroughputMBps,
+        cell: ({ row }) => row.original.summary.avgThroughputMBps.toFixed(2),
       },
     ],
     []

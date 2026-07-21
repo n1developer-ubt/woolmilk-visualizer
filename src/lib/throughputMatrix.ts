@@ -1,6 +1,5 @@
 import type { ExperimentMeta, OptMode } from "../types/domain";
 import { summarizeIteration } from "./experimentSummary";
-import { mbpsToMiBps } from "./time";
 import { bpsBatchTickLabel, parseBatchNumeric, parseBpsNumeric } from "./parseLabels";
 
 export const OPT_MODES: readonly OptMode[] = ["comp", "enc", "comp_enc", "none"] as const;
@@ -11,7 +10,7 @@ export interface IterationBar {
   expDir: string;
   itrLabel: string;
   iterationIndex: number;
-  throughputMiBps: number;
+  throughputMBps: number;
 }
 
 export interface ChartCell {
@@ -49,7 +48,7 @@ export function sortTicks(cell: ChartCell, mode: TickSortMode): ChartCell {
   const scored = cell.ticks.map((tick) => ({
     tick,
     score: (cell.barsPerTick[tick] ?? []).reduce(
-      (acc, bar) => Math.max(acc, bar.throughputMiBps),
+      (acc, bar) => Math.max(acc, bar.throughputMBps),
       0
     ),
   }));
@@ -107,7 +106,7 @@ function buildChartCell(optMode: OptMode, exps: ExperimentMeta[]): ChartCell {
         expDir: exp.dirName,
         itrLabel: itr.iterationLabel,
         iterationIndex: idx,
-        throughputMiBps: mbpsToMiBps(summary.throughputMBps),
+        throughputMBps: summary.throughputMBps,
       });
     });
   }

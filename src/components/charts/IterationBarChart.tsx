@@ -31,7 +31,7 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
         const bar = cell.barsPerTick[tick]?.[seriesIdx];
         if (!bar) return { value: null };
         return {
-          value: bar.throughputMiBps,
+          value: bar.throughputMBps,
           barMeta: bar,
         };
       }),
@@ -58,7 +58,7 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
             const dir = meta?.expDir ?? "";
             const itr = meta?.itrLabel ?? p.seriesName;
             lines.push(
-              `<div>${p.seriesName} · ${itr} — ${p.value.toFixed(2)} MiB/s<br/><span style="opacity:.6;font-size:11px">${dir}</span></div>`
+              `<div>${p.seriesName} · ${itr} — ${p.value.toFixed(2)} MB/s<br/><span style="opacity:.6;font-size:11px">${dir}</span></div>`
             );
           }
           lines.push(`<div style="opacity:.5;font-size:10px;margin-top:4px">click a bar to open</div>`);
@@ -84,7 +84,7 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
       },
       yAxis: {
         type: "value",
-        name: "MiB/s",
+        name: "MB/s",
         nameTextStyle: { color: "#8a90a3" },
         axisLabel: { color: "#8a90a3", formatter: (v: number) => v.toFixed(0) },
         splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } },

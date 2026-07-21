@@ -170,8 +170,8 @@ describe("buildThroughputMatrix", () => {
     expect(compChart.ticks).toEqual(["15bps/50k"]);
     const bars = compChart.barsPerTick["15bps/50k"];
     expect(bars).toHaveLength(2);
-    expect(bars[0].throughputMiBps).toBeCloseTo((2_000_000 / 1) / (1024 * 1024), 5);
-    expect(bars[1].throughputMiBps).toBeCloseTo((4_000_000 / 1) / (1024 * 1024), 5);
+    expect(bars[0].throughputMBps).toBeCloseTo((2_000_000 / 1) / 1_000_000, 5);
+    expect(bars[1].throughputMBps).toBeCloseTo((4_000_000 / 1) / 1_000_000, 5);
     expect(compChart.maxBarsPerTick).toBe(2);
   });
 

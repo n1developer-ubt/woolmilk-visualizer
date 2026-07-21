@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useExperimentByDir } from "../store/experiments";
 import { summarizeIteration, summarizeExperiment } from "../lib/experimentSummary";
-import { formatBytes, formatTimestamp, formatMiBps, mbpsToMiBps } from "../lib/time";
+import { formatBytes, formatTimestamp, formatMBps } from "../lib/time";
 import { formatQueryLabel } from "../lib/parseLabels";
 
 export function ExperimentDetailPage() {
@@ -50,7 +50,7 @@ export function ExperimentDetailPage() {
         <Stat label="Total dur" value={`${summary.totalDurationS.toFixed(2)} s`} />
         <Stat
           label="Throughput"
-          value={formatMiBps(summary.avgThroughputMBps)}
+          value={formatMBps(summary.avgThroughputMBps)}
         />
       </div>
 
@@ -98,7 +98,7 @@ export function ExperimentDetailPage() {
                   <KV label="streams" value={itr.streams.length.toString()} />
                   <KV label="src bytes" value={formatBytes(s.totalSourceBytes)} />
                   <KV label="sink bytes" value={formatBytes(s.totalSinkBytes)} />
-                  <KV label="throughput" value={`${mbpsToMiBps(s.throughputMBps).toFixed(2)} MiB/s`} />
+                  <KV label="throughput" value={`${s.throughputMBps.toFixed(2)} MB/s`} />
                   <KV
                     label="batches"
                     value={`${s.batchesAtSource}→${s.batchesAtSink}`}

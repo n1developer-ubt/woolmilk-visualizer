@@ -31,7 +31,7 @@ export function ThroughputChartsPage() {
       for (const cell of section.charts) {
         for (const bars of Object.values(cell.barsPerTick)) {
           for (const bar of bars) {
-            if (bar.throughputMiBps > max) max = bar.throughputMiBps;
+            if (bar.throughputMBps > max) max = bar.throughputMBps;
           }
         }
       }

@@ -1,5 +1,5 @@
 import type { IterationRun } from "../types/domain";
-import { formatBytes, formatMiBps } from "../lib/time";
+import { formatBytes, formatMBps } from "../lib/time";
 
 interface Props {
   iteration: IterationRun;
@@ -109,7 +109,7 @@ export function IterationMetricsBox({ iteration }: Props) {
         <Metric label="Received (sink)" value={formatBytes(a.totalReceived)} />
         <Metric
           label="Total throughput"
-          value={formatMiBps(totalThroughputMBps)}
+          value={formatMBps(totalThroughputMBps)}
           sub={`source bytes / (last sink end − first source start) = ${endToEndSpan.toFixed(2)} s`}
         />
       </div>

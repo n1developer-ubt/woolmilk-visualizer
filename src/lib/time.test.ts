@@ -3,8 +3,7 @@ import {
   formatBytes,
   formatMillis,
   formatSeconds,
-  formatMiBps,
-  mbpsToMiBps,
+  formatMBps,
   relativeSeconds,
 } from "./time";
 
@@ -14,16 +13,16 @@ describe("formatBytes", () => {
     expect(formatBytes(-5)).toBe("0 B");
   });
 
-  it("formats KiB with 2 decimals", () => {
-    expect(formatBytes(2048)).toBe("2.00 KiB");
+  it("formats KB with 2 decimals", () => {
+    expect(formatBytes(2000)).toBe("2.00 KB");
   });
 
-  it("formats MiB with 2 decimals", () => {
-    expect(formatBytes(1024 * 1024 * 1.5)).toBe("1.50 MiB");
+  it("formats MB with 2 decimals", () => {
+    expect(formatBytes(1_000_000 * 1.5)).toBe("1.50 MB");
   });
 
-  it("formats GiB", () => {
-    expect(formatBytes(1024 * 1024 * 1024 * 2.5)).toBe("2.50 GiB");
+  it("formats GB", () => {
+    expect(formatBytes(1_000_000_000 * 2.5)).toBe("2.50 GB");
   });
 
   it("formats raw bytes with no decimals", () => {
@@ -56,23 +55,14 @@ describe("formatSeconds", () => {
   });
 });
 
-describe("mbpsToMiBps", () => {
-  it("converts decimal MB/s to binary MiB/s", () => {
-    // 1.048576 MB/s == exactly 1 MiB/s
-    expect(mbpsToMiBps(1.048576)).toBeCloseTo(1.0);
-    // 100 MB/s -> 100 * 1_000_000 / (1024*1024) ≈ 95.367 MiB/s
-    expect(mbpsToMiBps(100)).toBeCloseTo(95.367, 3);
-  });
-});
-
-describe("formatMiBps", () => {
-  it("formats throughput in MiB/s only", () => {
-    // 200 MB/s -> 200 * 1_000_000 / (1024*1024) ≈ 190.7349 MiB/s
-    expect(formatMiBps(200)).toBe("190.73 MiB/s");
+describe("formatMBps", () => {
+  it("formats throughput in MB/s (no unit conversion)", () => {
+    expect(formatMBps(200)).toBe("200.00 MB/s");
+    expect(formatMBps(15.5)).toBe("15.50 MB/s");
   });
 
   it("returns em-dash on non-finite input", () => {
-    expect(formatMiBps(Number.NaN)).toBe("—");
+    expect(formatMBps(Number.NaN)).toBe("—");
   });
 });
 

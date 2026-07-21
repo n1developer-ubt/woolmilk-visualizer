@@ -12,23 +12,19 @@ export function formatMillis(s: number, digits = 2): string {
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KiB", "MiB", "GiB"];
+  const units = ["B", "KB", "MB", "GB"];
   let n = bytes;
   let i = 0;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
+  while (n >= 1000 && i < units.length - 1) {
+    n /= 1000;
     i += 1;
   }
   return `${n.toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
 }
 
-export function mbpsToMiBps(mbps: number): number {
-  return (mbps * 1_000_000) / (1024 * 1024);
-}
-
-export function formatMiBps(mbps: number): string {
+export function formatMBps(mbps: number): string {
   if (!Number.isFinite(mbps)) return "—";
-  return `${mbpsToMiBps(mbps).toFixed(2)} MiB/s`;
+  return `${mbps.toFixed(2)} MB/s`;
 }
 
 export function relativeSeconds(epoch: number, baseEpoch: number): number {
