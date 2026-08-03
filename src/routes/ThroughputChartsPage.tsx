@@ -108,28 +108,31 @@ export function ThroughputChartsPage() {
 
       {activePaper && (
         <div className="flex flex-col gap-5">
-          {activePaper.sections.map((section) => (
-            <section
-              key={String(section.buffered)}
-              className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)]/40 p-4"
-            >
-              {section.buffered !== undefined && (
-                <h2 className="text-sm font-medium text-white mb-3">
-                  {section.buffered ? "Buffered" : "Unbuffered"}
-                </h2>
-              )}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {section.charts.map((cell) => (
-                  <IterationBarChart
-                    key={cell.optMode}
-                    cell={sortTicks(cell, sortMode)}
-                    title={OPT_LABELS[cell.optMode] ?? cell.optMode}
-                    yMax={sharedYMax}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
+          {activePaper.sections
+            .map((section) => ({ section, cells: section.charts.filter((c) => !c.isEmpty) }))
+            .filter(({ cells }) => cells.length > 0)
+            .map(({ section, cells }) => (
+              <section
+                key={String(section.buffered)}
+                className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)]/40 p-4"
+              >
+                {section.buffered !== undefined && (
+                  <h2 className="text-sm font-medium text-white mb-3">
+                    {section.buffered ? "Buffered" : "Unbuffered"}
+                  </h2>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {cells.map((cell) => (
+                    <IterationBarChart
+                      key={cell.optMode}
+                      cell={sortTicks(cell, sortMode)}
+                      title={OPT_LABELS[cell.optMode] ?? cell.optMode}
+                      yMax={sharedYMax}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
         </div>
       )}
     </div>
