@@ -110,12 +110,14 @@ export function ThroughputChartsPage() {
         <div className="flex flex-col gap-5">
           {activePaper.sections.map((section) => (
             <section
-              key={section.buffered ? "buffered" : "unbuffered"}
+              key={String(section.buffered)}
               className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)]/40 p-4"
             >
-              <h2 className="text-sm font-medium text-white mb-3">
-                {section.buffered ? "Buffered" : "Unbuffered"}
-              </h2>
+              {section.buffered !== undefined && (
+                <h2 className="text-sm font-medium text-white mb-3">
+                  {section.buffered ? "Buffered" : "Unbuffered"}
+                </h2>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {section.charts.map((cell) => (
                   <IterationBarChart

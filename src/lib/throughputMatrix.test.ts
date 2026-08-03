@@ -74,7 +74,7 @@ function iteration(label: string, bytes: number, durationS: number): IterationRu
 function exp(
   dirName: string,
   query: string,
-  buffered: boolean,
+  buffered: boolean | undefined,
   optMode: OptMode,
   bpsLabel: string,
   batch: string | undefined,
@@ -140,7 +140,7 @@ describe("parseBatchNumeric", () => {
 });
 
 describe("buildThroughputMatrix", () => {
-  it("groups by query and renders 2 sections × 4 charts", () => {
+  it("builds a section per present buffering state × 4 charts", () => {
     const e1 = exp("e1", "gtm", true, "comp", "15bps", "50k", [
       iteration("itr_0", 2_000_000, 1),
       iteration("itr_1", 2_000_000, 1),
@@ -150,14 +150,26 @@ describe("buildThroughputMatrix", () => {
 
     const papers = buildThroughputMatrix([e1, e2, e3]);
     expect(papers.map((p) => p.query)).toEqual(["gtm", "ltH"]);
+
+    // gtm has both buffered + unbuffered experiments -> 2 sections
+    const gtm = papers.find((p) => p.query === "gtm")!;
+    expect(gtm.sections.map((s) => s.buffered)).toEqual([true, false]);
+    // ltH has only buffered -> a single section
+    const ltH = papers.find((p) => p.query === "ltH")!;
+    expect(ltH.sections.map((s) => s.buffered)).toEqual([true]);
+
     for (const paper of papers) {
-      expect(paper.sections).toHaveLength(2);
-      expect(paper.sections[0].buffered).toBe(true);
-      expect(paper.sections[1].buffered).toBe(false);
       for (const sec of paper.sections) {
         expect(sec.charts.map((c) => c.optMode)).toEqual(OPT_MODES);
       }
     }
+  });
+
+  it("makes a single section with buffered=undefined when names carry no buffering flag", () => {
+    const e = exp("e", "gtH", undefined, "none", "10bps", "50k", [iteration("itr_0", 1_000_000, 1)]);
+    const [paper] = buildThroughputMatrix([e]);
+    expect(paper.sections).toHaveLength(1);
+    expect(paper.sections[0].buffered).toBeUndefined();
   });
 
   it("places each iteration as its own bar (no averaging)", () => {

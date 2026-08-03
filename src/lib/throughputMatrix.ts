@@ -22,7 +22,8 @@ export interface ChartCell {
 }
 
 export interface BufferedSection {
-  buffered: boolean;
+  /** undefined when the experiments carry no buffered/unbuffered flag. */
+  buffered?: boolean;
   charts: ChartCell[];
 }
 
@@ -70,16 +71,20 @@ export function buildThroughputMatrix(experiments: ExperimentMeta[]): QueryPaper
 
   for (const query of sortedQueries) {
     const expsForQuery = byQuery.get(query)!;
-    const sections: BufferedSection[] = [true, false].map((buffered) => {
-      const expsForBuf = expsForQuery.filter((e) => e.buffered === buffered);
-      const charts: ChartCell[] = OPT_MODES.map((optMode) =>
-        buildChartCell(
-          optMode,
-          expsForBuf.filter((e) => e.optMode === optMode)
-        )
-      );
-      return { buffered, charts };
-    });
+    // Only build sections for the buffering states actually present (true / false / none).
+    const bufferedOrder: (boolean | undefined)[] = [true, false, undefined];
+    const sections: BufferedSection[] = bufferedOrder
+      .filter((buffered) => expsForQuery.some((e) => e.buffered === buffered))
+      .map((buffered) => {
+        const expsForBuf = expsForQuery.filter((e) => e.buffered === buffered);
+        const charts: ChartCell[] = OPT_MODES.map((optMode) =>
+          buildChartCell(
+            optMode,
+            expsForBuf.filter((e) => e.optMode === optMode)
+          )
+        );
+        return { buffered, charts };
+      });
     papers.push({ query, sections });
   }
 

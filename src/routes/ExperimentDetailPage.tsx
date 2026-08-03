@@ -39,8 +39,9 @@ export function ExperimentDetailPage() {
         </Link>
         <h1 className="text-2xl font-semibold text-white mt-1">{meta.experimentName}</h1>
         <div className="text-xs text-[var(--color-muted)] mt-1">
-          {formatTimestamp(meta.timestamp)} · bps={meta.bpsLabel} ·{" "}
-          {meta.buffered ? "buffered" : "unbuffered"} · opt={meta.optMode}
+          {formatTimestamp(meta.timestamp)} · bps={meta.bpsLabel}
+          {meta.buffered !== undefined && ` · ${meta.buffered ? "buffered" : "unbuffered"}`} · opt=
+          {meta.optMode}
           {meta.querySuffix && ` · query=${formatQueryLabel(meta.querySuffix)}`}
         </div>
       </div>

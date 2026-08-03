@@ -42,83 +42,67 @@ describe("parseExperimentName", () => {
     expect(parseExperimentName("20260507_182640_unknownmode")).toBeNull();
   });
 
-  it("returns null when buffered/unbuffered token is missing", () => {
-    expect(parseExperimentName("20260507_182640_maxbps_comp_enc")).toBeNull();
+  // ---- real folder format: no buffering token, no codec ----
+
+  it("parses the real format: bps_batch_optmode_tag (no buffering token)", () => {
+    const r = parseExperimentName("20260707_173126_10bps_50k_none_gtH");
+    expect(r).not.toBeNull();
+    expect(r!.bpsLabel).toBe("10bps");
+    expect(r!.tuplesPerBatchLabel).toBe("50k");
+    expect(r!.optMode).toBe("none");
+    expect(r!.querySuffix).toBe("gtH");
+    expect(r!.buffered).toBeUndefined();
   });
 
-  it("parses comp + codec suffix", () => {
-    const r = parseExperimentName("20260507_232453_maxbps_buffered_comp_zstd");
-    expect(r).not.toBeNull();
+  it("parses real comp_enc without buffering", () => {
+    const r = parseExperimentName("20260707_173302_10bps_50k_comp_enc_gtH");
+    expect(r!.optMode).toBe("comp_enc");
+    expect(r!.tuplesPerBatchLabel).toBe("50k");
+    expect(r!.querySuffix).toBe("gtH");
+    expect(r!.buffered).toBeUndefined();
+  });
+
+  it("parses real maxbps without buffering", () => {
+    const r = parseExperimentName("20260707_173739_maxbps_50k_none_gtH");
     expect(r!.bpsLabel).toBe("maxbps");
+    expect(r!.optMode).toBe("none");
+    expect(r!.querySuffix).toBe("gtH");
+  });
+
+  // ---- query tags are free-form ----
+
+  it("captures an arbitrary query tag (not just gtH/ltH/gtm)", () => {
+    const r = parseExperimentName("20260508_120000_100bps_10k_none_all");
+    expect(r!.optMode).toBe("none");
+    expect(r!.querySuffix).toBe("all");
+  });
+
+  it("captures a short / custom tag", () => {
+    const r = parseExperimentName("20260508_120000_100bps_10k_enc_abc");
+    expect(r!.querySuffix).toBe("abc");
+  });
+
+  it("leaves querySuffix undefined when there is no tag", () => {
+    const r = parseExperimentName("20260508_120000_100bps_10k_comp");
+    expect(r!.optMode).toBe("comp");
+    expect(r!.querySuffix).toBeUndefined();
+  });
+
+  // ---- old buffered format still works ----
+
+  it("parses old format with buffering + batch + tag", () => {
+    const r = parseExperimentName("20260508_120000_15bps_50k_buffered_comp_gtH");
+    expect(r!.bpsLabel).toBe("15bps");
+    expect(r!.tuplesPerBatchLabel).toBe("50k");
     expect(r!.buffered).toBe(true);
     expect(r!.optMode).toBe("comp");
-    expect(r!.codec).toBe("zstd");
-    expect(r!.codecLevel).toBeUndefined();
+    expect(r!.querySuffix).toBe("gtH");
   });
 
-  it("parses comp + lz4 codec", () => {
-    const r = parseExperimentName("20260507_232519_maxbps_buffered_comp_lz4");
-    expect(r!.optMode).toBe("comp");
-    expect(r!.codec).toBe("lz4");
-  });
-
-  it("parses comp + codec + level suffix", () => {
-    const r = parseExperimentName("20260507_232508_maxbps_buffered_comp_zstd_l1");
-    expect(r!.optMode).toBe("comp");
-    expect(r!.codec).toBe("zstd");
-    expect(r!.codecLevel).toBe("l1");
-  });
-
-  it("parses comp_enc + codec suffix", () => {
-    const r = parseExperimentName("20260507_232508_maxbps_unbuffered_comp_enc_lz4");
+  it("parses old comp_enc + query tag with buffering", () => {
+    const r = parseExperimentName("20260508_120000_15bps_50k_unbuffered_comp_enc_ltH");
     expect(r!.optMode).toBe("comp_enc");
     expect(r!.buffered).toBe(false);
-    expect(r!.codec).toBe("lz4");
-  });
-
-  it("parses new shape: bps + batch token + buffered + comp + query tag", () => {
-    const r = parseExperimentName("20260508_120000_15bps_50k_buffered_comp_gtH");
-    expect(r).not.toBeNull();
-    expect(r!.bpsLabel).toBe("15bps");
-    expect(r!.tuplesPerBatchLabel).toBe("50k");
-    expect(r!.buffered).toBe(true);
-    expect(r!.optMode).toBe("comp");
-    expect(r!.querySuffix).toBe("gtH");
-    expect(r!.codec).toBeUndefined();
-  });
-
-  it("parses 100bps_10k_buffered_comp_ltH", () => {
-    const r = parseExperimentName("20260508_120000_100bps_10k_buffered_comp_ltH");
-    expect(r!.bpsLabel).toBe("100bps");
-    expect(r!.tuplesPerBatchLabel).toBe("10k");
     expect(r!.querySuffix).toBe("ltH");
-  });
-
-  it("parses 30bps_25k_buffered_comp_gtm", () => {
-    const r = parseExperimentName("20260508_120000_30bps_25k_buffered_comp_gtm");
-    expect(r!.bpsLabel).toBe("30bps");
-    expect(r!.tuplesPerBatchLabel).toBe("25k");
-    expect(r!.querySuffix).toBe("gtm");
-  });
-
-  it("parses comp_enc + query tag", () => {
-    const r = parseExperimentName("20260508_120000_15bps_50k_buffered_comp_enc_gtH");
-    expect(r!.bpsLabel).toBe("15bps");
-    expect(r!.tuplesPerBatchLabel).toBe("50k");
-    expect(r!.optMode).toBe("comp_enc");
-    expect(r!.querySuffix).toBe("gtH");
-    expect(r!.codec).toBeUndefined();
-  });
-
-  it("parses enc + query tag", () => {
-    const r = parseExperimentName("20260508_120000_50bps_10k_buffered_enc_ltH");
-    expect(r!.optMode).toBe("enc");
-    expect(r!.querySuffix).toBe("ltH");
-  });
-
-  it("parses none + query tag", () => {
-    const r = parseExperimentName("20260508_120000_100bps_10k_buffered_none_gtm");
-    expect(r!.optMode).toBe("none");
-    expect(r!.querySuffix).toBe("gtm");
   });
 });

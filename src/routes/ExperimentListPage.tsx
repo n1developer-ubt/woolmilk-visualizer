@@ -28,6 +28,8 @@ const OPT_LABELS: Record<OptMode, string> = {
   none: "none",
 };
 
+const NONE_TAG = "__none__";
+
 export function ExperimentListPage() {
   const experiments = useExperimentStore((s) => s.experiments);
   const navigate = useNavigate();
@@ -36,14 +38,16 @@ export function ExperimentListPage() {
     () => Array.from(new Set(experiments.map((e) => e.bpsLabel))).sort(),
     [experiments]
   );
-  const allQueries = useMemo(
-    () =>
-      Array.from(
-        new Set(experiments.map((e) => e.querySuffix).filter((q): q is string => !!q))
-      ).sort(),
-    [experiments]
-  );
+  // "__none__" is a synthetic bucket for experiments whose folder name has no query tag.
+  const allQueries = useMemo(() => {
+    const tags = Array.from(
+      new Set(experiments.map((e) => e.querySuffix).filter((q): q is string => !!q))
+    ).sort();
+    const hasUntagged = experiments.some((e) => !e.querySuffix);
+    return hasUntagged ? [...tags, NONE_TAG] : tags;
+  }, [experiments]);
   const allOpt: OptMode[] = ["comp_enc", "comp", "enc", "none"];
+  const hasBuffering = useMemo(() => experiments.some((e) => e.buffered !== undefined), [experiments]);
 
   const [bpsFilter, setBpsFilter] = useState<Set<string>>(new Set());
   const [bufferedFilter, setBufferedFilter] = useState<Set<"buffered" | "unbuffered">>(new Set());
@@ -58,12 +62,12 @@ export function ExperimentListPage() {
         .filter((e) => (bpsFilter.size === 0 ? true : bpsFilter.has(e.bpsLabel)))
         .filter((e) => {
           if (bufferedFilter.size === 0) return true;
-          const key = e.buffered ? "buffered" : "unbuffered";
-          return bufferedFilter.has(key);
+          if (e.buffered === undefined) return false;
+          return bufferedFilter.has(e.buffered ? "buffered" : "unbuffered");
         })
         .filter((e) => (optFilter.size === 0 ? true : optFilter.has(e.optMode)))
         .filter((e) =>
-          queryFilter.size === 0 ? true : e.querySuffix ? queryFilter.has(e.querySuffix) : false
+          queryFilter.size === 0 ? true : queryFilter.has(e.querySuffix ?? NONE_TAG)
         )
         .filter((e) =>
           search.trim() === "" ? true : e.dirName.toLowerCase().includes(search.toLowerCase())
@@ -105,7 +109,7 @@ export function ExperimentListPage() {
       {
         id: "buffered",
         header: "Buffered",
-        accessorFn: (r) => (r.meta.buffered ? "yes" : "no"),
+        accessorFn: (r) => (r.meta.buffered === undefined ? "—" : r.meta.buffered ? "yes" : "no"),
       },
       {
         id: "opt",
@@ -196,17 +200,19 @@ export function ExperimentListPage() {
           }}
         />
 
-        <FilterChips
-          label="buffered"
-          options={["buffered", "unbuffered"] as const}
-          selected={bufferedFilter}
-          onToggle={(v) => {
-            const next = new Set(bufferedFilter);
-            if (next.has(v)) next.delete(v);
-            else next.add(v);
-            setBufferedFilter(next);
-          }}
-        />
+        {hasBuffering && (
+          <FilterChips
+            label="buffered"
+            options={["buffered", "unbuffered"] as const}
+            selected={bufferedFilter}
+            onToggle={(v) => {
+              const next = new Set(bufferedFilter);
+              if (next.has(v)) next.delete(v);
+              else next.add(v);
+              setBufferedFilter(next);
+            }}
+          />
+        )}
 
         <FilterChips
           label="opt"
@@ -232,7 +238,7 @@ export function ExperimentListPage() {
               else next.add(v);
               setQueryFilter(next);
             }}
-            renderLabel={(v) => formatQueryLabel(v)}
+            renderLabel={(v) => (v === NONE_TAG ? "None" : formatQueryLabel(v))}
           />
         )}
       </div>
