@@ -48,20 +48,34 @@ function aggregate(iteration: IterationRun): Aggregate {
       totalReceived += s.sink.receivedBytes;
       if (s.sink.endTime > maxSinkEnd) maxSinkEnd = s.sink.endTime;
     }
-    if (
-      s.processing &&
-      typeof s.processing.inputRows === "number" &&
-      typeof s.processing.outputRows === "number"
-    ) {
-      totalInputRows += s.processing.inputRows;
-      totalOutputRows += s.processing.outputRows;
-      rowsKnown = true;
-    }
     if (s.processing && typeof s.processing.outputCompressedBytes === "number") {
       totalProcOut += s.processing.outputBytes;
       totalProcOutCompressed += s.processing.outputCompressedBytes;
       procCompressionKnown = true;
     }
+  }
+
+  // Row counts must use one stage per pipeline, not every processing node.
+  // In multi-tier topologies downstream relay nodes reuse the upstream
+  // sourceNodeId and pass rows through unfiltered, so summing all stages both
+  // double-counts relays and (via the stream-map key collision) drops stages.
+  // The entry stage holds the raw source volume (largest inputRows); its
+  // input/output give the true end-to-end rows for that pipeline.
+  const entryByPipeline = new Map<string, { inputRows: number; outputRows: number }>();
+  for (const entries of Object.values(iteration.processingByAddress)) {
+    for (const p of entries) {
+      if (typeof p.inputRows !== "number" || typeof p.outputRows !== "number") continue;
+      const key = `${p.sourceNodeId}::${p.threadId}`;
+      const cur = entryByPipeline.get(key);
+      if (!cur || p.inputRows > cur.inputRows) {
+        entryByPipeline.set(key, { inputRows: p.inputRows, outputRows: p.outputRows });
+      }
+    }
+  }
+  for (const p of entryByPipeline.values()) {
+    totalInputRows += p.inputRows;
+    totalOutputRows += p.outputRows;
+    rowsKnown = true;
   }
 
   if (!Number.isFinite(minSourceStart)) minSourceStart = iteration.iterationStartEpoch;
