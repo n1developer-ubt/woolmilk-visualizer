@@ -13,7 +13,7 @@ import { useExperimentStore } from "../store/experiments";
 import type { ExperimentMeta } from "../types/domain";
 import { summarizeExperiment, type ExperimentSummary } from "../lib/experimentSummary";
 import { formatTimestamp } from "../lib/time";
-import { formatQueryLabel } from "../lib/parseLabels";
+import { formatQueryLabel, parseBatchNumeric } from "../lib/parseLabels";
 import { OPT_CHIPS, OPT_CHIP_LABEL, matchesOptChips, optLabel, type OptChip } from "../lib/optMode";
 import { useListFilters } from "../store/listFilters";
 import { FilterPill, PillGroup } from "../components/FilterPill";
@@ -57,10 +57,18 @@ export function ExperimentListPage() {
     const hasUntagged = experiments.some((e) => !e.querySuffix);
     return hasUntagged ? [...tags, NONE_TAG] : tags;
   }, [experiments]);
+  const allBatches = useMemo(
+    () =>
+      Array.from(
+        new Set(experiments.map((e) => e.tuplesPerBatchLabel).filter((b): b is string => !!b))
+      ).sort((a, b) => parseBatchNumeric(a) - parseBatchNumeric(b)),
+    [experiments]
+  );
   const hasBuffering = useMemo(() => experiments.some((e) => e.buffered !== undefined), [experiments]);
 
   const {
     bps: bpsFilter,
+    batch: batchFilter,
     buffered: bufferedFilter,
     opt: optFilter,
     query: queryFilter,
@@ -82,6 +90,7 @@ export function ExperimentListPage() {
     };
     return {
       bps: tally((e) => e.bpsLabel),
+      batch: tally((e) => e.tuplesPerBatchLabel),
       buffered: tally((e) => (e.buffered === undefined ? undefined : e.buffered ? "buffered" : "unbuffered")),
       opt: new Map(OPT_CHIPS.map((c) => [c, experiments.filter((e) => chipMatchesOpt(c, e)).length])),
       query: tally((e) => e.querySuffix ?? NONE_TAG),
@@ -89,12 +98,15 @@ export function ExperimentListPage() {
   }, [experiments]);
   const clearAll = useListFilters((s) => s.clear);
   const anyFilter =
-    bpsFilter.size + bufferedFilter.size + optFilter.size + queryFilter.size > 0 || search.trim() !== "";
+    bpsFilter.size + batchFilter.size + bufferedFilter.size + optFilter.size + queryFilter.size > 0 || search.trim() !== "";
 
   const rows = useMemo<Row[]>(
     () =>
       experiments
         .filter((e) => (bpsFilter.size === 0 ? true : bpsFilter.has(e.bpsLabel)))
+        .filter((e) =>
+          batchFilter.size === 0 ? true : !!e.tuplesPerBatchLabel && batchFilter.has(e.tuplesPerBatchLabel)
+        )
         .filter((e) => {
           if (bufferedFilter.size === 0) return true;
           if (e.buffered === undefined) return false;
@@ -108,7 +120,7 @@ export function ExperimentListPage() {
           search.trim() === "" ? true : e.dirName.toLowerCase().includes(search.toLowerCase())
         )
         .map((meta) => ({ meta, summary: summarizeExperiment(meta) })),
-    [experiments, bpsFilter, bufferedFilter, optFilter, queryFilter, search]
+    [experiments, bpsFilter, batchFilter, bufferedFilter, optFilter, queryFilter, search]
   );
 
   const columns = useMemo<ColumnDef<Row>[]>(
@@ -249,6 +261,15 @@ export function ExperimentListPage() {
             onToggle={(v) => toggle("bps", v)}
             renderLabel={bpsDisplay}
           />
+          {allBatches.length > 0 && (
+            <FilterGroup
+              label="Batch size"
+              options={allBatches}
+              selected={batchFilter}
+              counts={counts.batch}
+              onToggle={(v) => toggle("batch", v)}
+            />
+          )}
           {hasBuffering && (
             <FilterGroup
               label="Buffering"

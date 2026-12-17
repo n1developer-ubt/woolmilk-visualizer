@@ -5,12 +5,13 @@ import type { OptChip } from "../lib/optMode";
 /** experiment-list filters, kept outside the page so they survive navigating away and back. */
 interface ListFilterStore {
   bps: Set<string>;
+  batch: Set<string>;
   buffered: Set<"buffered" | "unbuffered">;
   opt: Set<OptChip>;
   query: Set<string>;
   search: string;
   sorting: SortingState;
-  toggle: <K extends "bps" | "buffered" | "opt" | "query">(
+  toggle: <K extends "bps" | "batch" | "buffered" | "opt" | "query">(
     key: K,
     value: ListFilterStore[K] extends Set<infer V> ? V : never
   ) => void;
@@ -21,6 +22,7 @@ interface ListFilterStore {
 
 export const useListFilters = create<ListFilterStore>((set) => ({
   bps: new Set(),
+  batch: new Set(),
   buffered: new Set(),
   opt: new Set(),
   query: new Set(),
@@ -35,5 +37,5 @@ export const useListFilters = create<ListFilterStore>((set) => ({
     }),
   setSearch: (search) => set({ search }),
   setSorting: (sorting) => set({ sorting }),
-  clear: () => set({ bps: new Set(), buffered: new Set(), opt: new Set(), query: new Set(), search: "" }),
+  clear: () => set({ bps: new Set(), batch: new Set(), buffered: new Set(), opt: new Set(), query: new Set(), search: "" }),
 }));
