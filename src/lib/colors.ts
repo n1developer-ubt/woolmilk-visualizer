@@ -42,3 +42,26 @@ export const STAGE_COLORS: Record<string, string> = {
   queue_wait: "#a78bfa",
   unaccounted: "#475569",
 };
+
+/**
+ * Ten ready-made colour sets for comparing folders: folder N uses set N, one shade per
+ * iteration (dark, mid, light). Set 1 is the BIFOLD blue.
+ */
+export const FOLDER_COLOR_SETS: readonly (readonly string[])[] = [
+  ["#002f63", "#2082a7", "#2ebad5"],
+  ["#b45309", "#f59e0b", "#fcd34d"],
+  ["#047857", "#10b981", "#6ee7b7"],
+  ["#6d28d9", "#8b5cf6", "#c4b5fd"],
+  ["#b91c1c", "#ef4444", "#fca5a5"],
+  ["#0f766e", "#14b8a6", "#5eead4"],
+  ["#be185d", "#ec4899", "#f9a8d4"],
+  ["#4d7c0f", "#84cc16", "#bef264"],
+  ["#7c2d12", "#c2410c", "#fdba74"],
+  ["#334155", "#64748b", "#cbd5e1"],
+];
+
+/** colour for iteration `itr` of the folder in colour set `slot` (both 0-based). */
+export function folderColor(slot: number, itr: number): string {
+  const set = FOLDER_COLOR_SETS[slot % FOLDER_COLOR_SETS.length];
+  return set[Math.min(itr, set.length - 1)];
+}
