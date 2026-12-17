@@ -72,6 +72,14 @@ function doneLoading(name: string, experiments: ExperimentMeta[]): LoadingState 
   };
 }
 
+/**
+ * the loader reports "done" after each folder it reads, but more work can follow (the results
+ * subfolder, saving, the next dropped folder), so stay busy until the store itself finishes.
+ */
+function busyPhase(progress: LoadProgress): LoadingPhase {
+  return progress.phase === "done" ? "parsing" : progress.phase;
+}
+
 async function savedList(): Promise<SavedFolder[]> {
   try {
     return await listSavedFolders();
@@ -95,7 +103,7 @@ export const useExperimentStore = create<ExperimentStore>((set, get) => ({
     try {
       const experiments = await loadFromDirectory(handle, (progress) => {
         set((state) => ({
-          loading: { ...state.loading, phase: progress.phase, progress },
+          loading: { ...state.loading, phase: busyPhase(progress), progress },
         }));
       });
       set({ experiments, loading: doneLoading(handle.name, experiments) });
@@ -123,7 +131,7 @@ export const useExperimentStore = create<ExperimentStore>((set, get) => ({
       set({ loading: { phase: "reading", progress: null, error: null, rootName: handle.name, queue } });
       try {
         const experiments = await loadFromDirectory(handle, (progress) => {
-          set((state) => ({ loading: { ...state.loading, phase: progress.phase, progress } }));
+          set((state) => ({ loading: { ...state.loading, phase: busyPhase(progress), progress } }));
         });
         if (experiments.length === 0) {
           result.skipped.push({ name: handle.name, reason: "no runs" });
