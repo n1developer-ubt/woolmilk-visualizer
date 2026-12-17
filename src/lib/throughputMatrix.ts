@@ -1,8 +1,7 @@
-import type { ExperimentMeta, OptMode } from "../types/domain";
+import type { ExperimentMeta } from "../types/domain";
 import { summarizeIteration } from "./experimentSummary";
 import { bpsBatchTickLabel, parseBatchNumeric, parseBpsNumeric } from "./parseLabels";
-
-export const OPT_MODES: readonly OptMode[] = ["comp", "enc", "comp_enc", "none"] as const;
+import { OPT_KEYS, optKey, type OptKey } from "./optMode";
 
 export type TickSortMode = "config" | "throughput";
 
@@ -14,7 +13,7 @@ export interface IterationBar {
 }
 
 export interface ChartCell {
-  optMode: OptMode;
+  opt: OptKey;
   ticks: string[];
   barsPerTick: Record<string, IterationBar[]>;
   maxBarsPerTick: number;
@@ -77,10 +76,10 @@ export function buildThroughputMatrix(experiments: ExperimentMeta[]): QueryPaper
       .filter((buffered) => expsForQuery.some((e) => e.buffered === buffered))
       .map((buffered) => {
         const expsForBuf = expsForQuery.filter((e) => e.buffered === buffered);
-        const charts: ChartCell[] = OPT_MODES.map((optMode) =>
+        const charts: ChartCell[] = OPT_KEYS.map((opt) =>
           buildChartCell(
-            optMode,
-            expsForBuf.filter((e) => e.optMode === optMode)
+            opt,
+            expsForBuf.filter((e) => optKey(e.compression, e.encoded) === opt)
           )
         );
         return { buffered, charts };
@@ -91,7 +90,7 @@ export function buildThroughputMatrix(experiments: ExperimentMeta[]): QueryPaper
   return papers;
 }
 
-function buildChartCell(optMode: OptMode, exps: ExperimentMeta[]): ChartCell {
+function buildChartCell(opt: OptKey, exps: ExperimentMeta[]): ChartCell {
   const tickKeyByLabel = new Map<string, TickSortKey>();
   const barsPerTick: Record<string, IterationBar[]> = {};
 
@@ -122,7 +121,7 @@ function buildChartCell(optMode: OptMode, exps: ExperimentMeta[]): ChartCell {
     0
   );
   return {
-    optMode,
+    opt,
     ticks,
     barsPerTick,
     maxBarsPerTick,

@@ -1,9 +1,11 @@
-import type { ExperimentNameParts, OptMode } from "../types/domain";
+import type { Codec, ExperimentNameParts } from "../types/domain";
 
 const DIR_RE = /^(\d{8})_(\d{6})_(.+)$/;
-const BATCH_TOKEN_RE = /^\d+k$/i;
+const BATCH_TOKEN_RE = /^\d+(?:\.\d+)?k$/i;
+const CODECS: readonly Codec[] = ["raw", "lz4", "zstd"];
 
-const SINGLE_OPT_TOKENS: Record<string, OptMode> = {
+type OptToken = "comp_enc" | "comp" | "enc" | "none";
+const SINGLE_OPT_TOKENS: Record<string, OptToken> = {
   comp: "comp",
   enc: "enc",
   none: "none",
@@ -21,12 +23,12 @@ function parseTimestamp(date8: string, time6: string): Date {
 
 /**
  * Experiment folder name:
- *   YYYYMMDD_HHMMSS_<bps>[_<n>k][_(un)buffered]_<optmode>[_<query tag>]
+ *   YYYYMMDD_HHMMSS_<bps>_<codec>[_<n>k][_(un)buffered]_<optmode>[_<query tag>]
  *
  * The opt mode (comp_enc | comp | enc | none) is the pivot: tokens before it are the
- * bps label (+ optional batch and optional buffering flag), and whatever follows is a
- * free-form query tag — "gtH", "ltH", "all", or anything else. Buffering is optional;
- * there is no codec token.
+ * bps label, the codec (raw | lz4 | zstd), an optional batch and an optional buffering
+ * flag; whatever follows is a free-form query tag — "gtH", "all", or anything else.
+ * The codec names the compression; the opt mode only says whether encoding is on.
  */
 export function parseExperimentName(dirName: string): ExperimentNameParts | null {
   const m = DIR_RE.exec(dirName);
@@ -39,7 +41,7 @@ export function parseExperimentName(dirName: string): ExperimentNameParts | null
   // Locate the opt mode.
   let optStart = -1;
   let optLen = 0;
-  let optMode: OptMode | undefined;
+  let optMode: OptToken | undefined;
   for (let i = 0; i < tokens.length; i++) {
     if (tokens[i] === "comp" && tokens[i + 1] === "enc") {
       optMode = "comp_enc";
@@ -71,6 +73,10 @@ export function parseExperimentName(dirName: string): ExperimentNameParts | null
     tuplesPerBatchLabel = pre[pre.length - 1];
     pre = pre.slice(0, -1);
   }
+  const codecIdx = pre.findIndex((t) => (CODECS as readonly string[]).includes(t));
+  if (codecIdx < 0) return null;
+  const compression = pre[codecIdx] as Codec;
+  pre = pre.filter((_, i) => i !== codecIdx);
   if (pre.length === 0) return null; // need at least a bps label
 
   // Everything after the opt mode is the free-form query tag (if any).
@@ -81,7 +87,8 @@ export function parseExperimentName(dirName: string): ExperimentNameParts | null
     timestamp,
     bpsLabel: pre.join("_"),
     buffered,
-    optMode,
+    compression,
+    encoded: optMode === "enc" || optMode === "comp_enc",
     tuplesPerBatchLabel,
     querySuffix,
     experimentName: rest,

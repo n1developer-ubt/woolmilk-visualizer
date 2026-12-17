@@ -116,7 +116,7 @@ export function IterationMetricsBox({ iteration }: Props) {
 
   return (
     <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-      <h3 className="text-sm font-medium text-white mb-3">Iteration metrics</h3>
+      <h3 className="text-sm font-medium text-[var(--color-heading)] mb-3">Iteration metrics</h3>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-3 text-sm">
         <Metric label="Wall clock" value={`${wallClock.toFixed(2)} s`} />
         <Metric label="Sent (source)" value={formatBytes(a.totalSent)} />
@@ -216,7 +216,7 @@ function Metric({ label, value, sub }: { label: string; value: string; sub?: str
   return (
     <div className="flex flex-col">
       <span className="text-[var(--color-muted)] text-xs">{label}</span>
-      <span className="text-white font-medium">{value}</span>
+      <span className="text-[var(--color-heading)] font-medium">{value}</span>
       {sub && <span className="text-[var(--color-muted)] text-xs mt-0.5">{sub}</span>}
     </div>
   );

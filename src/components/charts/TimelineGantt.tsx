@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import ReactECharts from "echarts-for-react";
+import { useChartTheme } from "../../lib/chartTheme";
 import type { IterationRun } from "../../types/domain";
 import { colorForBatchId } from "../../lib/colors";
 import { formatBytes } from "../../lib/time";
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
+  const t = useChartTheme();
   const [hoveredBatchId, setHoveredBatchId] = useState<string | null>(null);
 
   const { lanes, bars, durationS } = useMemo(() => {
@@ -161,7 +163,7 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
     const data = bars.map((b) => {
       const baseColor =
         b.role === "sink-work"
-          ? "rgba(255,255,255,0.85)"
+          ? t.sinkWork
           : colorForBatchId(b.batchId, b.batchIdx);
       const isHighlighted = hoveredBatchId !== null && b.batchId === hoveredBatchId;
       const isDimmed = hoveredBatchId !== null && b.batchId !== hoveredBatchId;
@@ -179,16 +181,16 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
         itemStyle: {
           color: baseColor,
           opacity: isDimmed ? 0.12 : b.role === "sink-work" ? 0.85 : 0.95,
-          borderColor: isHighlighted ? "#ffffff" : "transparent",
+          borderColor: isHighlighted ? t.strong : "transparent",
           borderWidth: isHighlighted ? 1.5 : 0,
         },
       };
     });
     return {
       tooltip: {
-        backgroundColor: "#14161d",
-        borderColor: "#262a36",
-        textStyle: { color: "#e4e6ee" },
+        backgroundColor: t.tooltipBg,
+        borderColor: t.border,
+        textStyle: { color: t.text },
         formatter: (p: {
           value: [number, number, number, number, string, string, string, number];
         }) => {
@@ -206,13 +208,13 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
         type: "value",
         min: 0,
         max: Math.max(durationS, 1e-3),
-        axisLabel: { color: "#8a90a3", formatter: (v: number) => `${v.toFixed(2)}s` },
-        splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } },
+        axisLabel: { color: t.muted, formatter: (v: number) => `${v.toFixed(2)}s` },
+        splitLine: { lineStyle: { color: t.split } },
       },
       yAxis: {
         type: "category",
         data: lanes.map((l) => l.name),
-        axisLabel: { color: "#e4e6ee", fontSize: 11 },
+        axisLabel: { color: t.text, fontSize: 11 },
         axisLine: { show: false },
         axisTick: { show: false },
         inverse: true,
@@ -256,7 +258,7 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
       ],
       animation: false,
     };
-  }, [bars, lanes, durationS, hoveredBatchId]);
+  }, [bars, lanes, durationS, hoveredBatchId, t]);
 
   if (lanes.length === 0) {
     return (

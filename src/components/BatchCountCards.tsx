@@ -29,7 +29,7 @@ export function BatchCountCards({ iteration }: Props) {
                 <AlertTriangle size={14} className="text-[var(--color-bad)]" />
               )}
             </div>
-            <div className="mt-2 text-sm text-white font-mono">
+            <div className="mt-2 text-sm text-[var(--color-heading)] font-mono">
               src={s.batchCounts.source} · proc={s.batchCounts.processing} · sink=
               {s.batchCounts.sink}
             </div>

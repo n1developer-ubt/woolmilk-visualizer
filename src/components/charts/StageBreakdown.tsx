@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import ReactECharts from "echarts-for-react";
+import { useChartTheme } from "../../lib/chartTheme";
 import type { IterationRun } from "../../types/domain";
 import { STAGE_COLORS } from "../../lib/colors";
 
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function StageBreakdown({ iteration }: Props) {
+  const t = useChartTheme();
   const streams = useMemo(
     () => iteration.streams.filter((s) => s.processing),
     [iteration]
@@ -68,7 +70,7 @@ export function StageBreakdown({ iteration }: Props) {
         padding: [2, 4],
         borderRadius: 3,
       },
-      itemStyle: { color: "#ffffff" },
+      itemStyle: { color: t.strong },
     }));
 
     const series = [
@@ -92,25 +94,25 @@ export function StageBreakdown({ iteration }: Props) {
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow" },
-        backgroundColor: "#14161d",
-        borderColor: "#262a36",
-        textStyle: { color: "#e4e6ee" },
+        backgroundColor: t.tooltipBg,
+        borderColor: t.border,
+        textStyle: { color: t.text },
         valueFormatter: (v: number) => `${(v * 1000).toFixed(2)} ms`,
       },
       legend: {
-        textStyle: { color: "#e4e6ee" },
+        textStyle: { color: t.text },
         top: 0,
       },
       grid: { left: 130, right: 60, top: 40, bottom: 30 },
       xAxis: {
         type: "value",
-        axisLabel: { color: "#8a90a3", formatter: (v: number) => `${(v * 1000).toFixed(0)}ms` },
-        splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } },
+        axisLabel: { color: t.muted, formatter: (v: number) => `${(v * 1000).toFixed(0)}ms` },
+        splitLine: { lineStyle: { color: t.split } },
       },
       yAxis: {
         type: "category",
         data: labels,
-        axisLabel: { color: "#e4e6ee" },
+        axisLabel: { color: t.text },
         axisLine: { show: false },
         axisTick: { show: false },
         inverse: true,
@@ -118,7 +120,7 @@ export function StageBreakdown({ iteration }: Props) {
       series,
       animation: false,
     };
-  }, [streams, labels]);
+  }, [streams, labels, t]);
 
   if (iteration.streams.length === 0) return null;
 
@@ -129,8 +131,8 @@ export function StageBreakdown({ iteration }: Props) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-[var(--color-muted)]">
-        Each row is one stream. Stack segments are summed timings per stage. The white tick on
-        each row marks that stream's <span className="text-white">wall clock</span> (
+        Each row is one stream. Stack segments are summed timings per stage. The dark tick on
+        each row marks that stream's <span className="text-[var(--color-heading)]">wall clock</span> (
         <code>processing end − start</code>).
         {showOverlapNote && (
           <>

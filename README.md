@@ -1,6 +1,6 @@
 # WoolMilk Visualizer
 
-A browser-based visualizer for WoolMilk distributed streaming-benchmark runs. Point it at a folder of experiment logs and explore throughput, per-batch timelines, stage breakdowns, and compression metrics — plus a visual editor for authoring WoolMilk cluster/benchmark config JSON.
+A browser-based visualizer for WoolMilk distributed streaming-benchmark runs. Point it at a folder of experiment logs and explore throughput, per-batch timelines, stage breakdowns, and compression metrics.
 
 Everything runs client-side. No backend, no upload — the app reads your local files directly in the browser.
 
@@ -30,11 +30,10 @@ npm run lint      # eslint
 
 ## Using it
 
-1. **Open folder** — pick a directory of experiment runs (see layout below). Optionally drop in cluster / benchmark config JSON to preview the system topology.
+1. **Open folder** — pick a directory of experiment runs (see layout below). 
 2. **Experiments** — filterable/sortable table of every run (bps, buffering, opt mode, batch size, query tag, throughput).
 3. **Experiment → Iteration** — drill into a run's iterations: aggregate metrics, per-stream batch counts, a timeline Gantt, stage breakdown, and a batch-level table.
 4. **Throughput charts** — compare throughput across experiments, grouped by query / buffering / optimization mode.
-5. **Config creator** — a drag-and-drop editor (source → processing → sink nodes) for building WoolMilk cluster and benchmark configs, with upload and JSON/zip download.
 
 ### Expected folder layout
 
@@ -59,12 +58,11 @@ src/
   index.css                Tailwind theme (CSS variables)
 
   routes/                  One component per page
-    OpenFolderPage         Folder + config picker (entry screen)
+    OpenFolderPage         Folder picker (entry screen)
     ExperimentListPage     Sortable/filterable experiment table
     ExperimentDetailPage   One experiment: stats + iteration cards
     IterationDetailPage    One iteration: metrics, timeline, batch table
     ThroughputChartsPage   Cross-experiment throughput comparison
-    ConfigBuilderPage      Visual cluster/benchmark config editor
 
   parsers/                 Raw log/JSON files -> typed domain objects
     folderLoader           Walks the directory tree, orchestrates parsing
@@ -73,19 +71,16 @@ src/
     sinkJson               Parses sink__*.json
     nodeAddress            Filename -> host:port
     experimentName         Experiment-folder name -> parameters
-    configs                Detects + parses cluster / benchmark config JSON
 
   lib/                     Pure helpers (all unit-tested)
     experimentSummary      Per-iteration / per-experiment throughput & totals
     throughputMatrix       Groups experiments into the charts matrix
-    configBuilder          Config-editor graph <-> WoolMilk JSON + validation
     parseLabels, colors, time   Label parsing, palette, formatting
 
   components/
     charts/                ECharts views (timeline Gantt, stage breakdown, bars)
     tables/                react-table batch table
-    builder/               Config-editor nodes, inspector, panels
-    Layout, ConfigPreview, IterationMetricsBox, BatchCountCards
+    Layout, IterationMetricsBox, BatchCountCards
 
   store/experiments.ts     Zustand store (loaded experiments + configs)
   types/                   raw (wire format), domain, configs type definitions
@@ -101,5 +96,4 @@ Parsers and `lib/` have colocated `*.test.ts` files — run `npm test` to exerci
 - **React Router** — routing
 - **ECharts** (`echarts-for-react`) — charts
 - **TanStack Table** — data tables
-- **React Flow** (`@xyflow/react`) — the config-creator canvas
 - **Vitest** — tests

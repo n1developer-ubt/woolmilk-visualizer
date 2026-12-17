@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import ReactECharts from "echarts-for-react";
+import { useChartTheme } from "../../lib/chartTheme";
 import { useNavigate } from "react-router-dom";
 import type { ChartCell, IterationBar } from "../../lib/throughputMatrix";
 import { batchColor } from "../../lib/colors";
@@ -18,6 +19,7 @@ interface BarParam {
 }
 
 export function IterationBarChart({ cell, title, yMax }: Props) {
+  const t = useChartTheme();
   const navigate = useNavigate();
 
   const option = useMemo(() => {
@@ -44,9 +46,9 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow" },
-        backgroundColor: "#14161d",
-        borderColor: "#262a36",
-        textStyle: { color: "#e4e6ee" },
+        backgroundColor: t.tooltipBg,
+        borderColor: t.border,
+        textStyle: { color: t.text },
         formatter: (params: unknown) => {
           const arr = params as BarParam[];
           if (arr.length === 0) return "";
@@ -66,7 +68,7 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
         },
       },
       legend: {
-        textStyle: { color: "#8a90a3" },
+        textStyle: { color: t.muted },
         top: 0,
         right: 0,
         type: "scroll",
@@ -76,25 +78,27 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
         type: "category",
         data: cell.ticks,
         axisLabel: {
-          color: "#8a90a3",
+          color: t.muted,
           rotate: cell.ticks.length > 4 ? 30 : 0,
           interval: 0,
+          // "maxbps/10k" -> "Max / 10k"
+          formatter: (tick: string) => tick.replace(/^maxbps\//, "Max / ").replace(/^(\d+(?:\.\d+)?)bps\//, "$1 bps / "),
         },
-        axisLine: { lineStyle: { color: "#262a36" } },
+        axisLine: { lineStyle: { color: t.border } },
       },
       yAxis: {
         type: "value",
         name: "MB/s",
-        nameTextStyle: { color: "#8a90a3" },
-        axisLabel: { color: "#8a90a3", formatter: (v: number) => v.toFixed(0) },
-        splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } },
+        nameTextStyle: { color: t.muted },
+        axisLabel: { color: t.muted, formatter: (v: number) => v.toFixed(0) },
+        splitLine: { lineStyle: { color: t.split } },
         min: 0,
         max: yMax ?? null,
       },
       series,
       animation: false,
     };
-  }, [cell, yMax]);
+  }, [cell, yMax, t]);
 
   const onEvents = useMemo(
     () => ({
@@ -112,7 +116,7 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
   if (cell.isEmpty || option === null) {
     return (
       <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex flex-col h-[320px]">
-        <div className="text-xs font-medium text-white">{title}</div>
+        <div className="text-xs font-medium text-[var(--color-heading)]">{title}</div>
         <div className="flex-1 flex items-center justify-center text-xs text-[var(--color-muted)]">
           no experiments
         </div>
@@ -122,7 +126,7 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
 
   return (
     <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex flex-col">
-      <div className="text-xs font-medium text-white mb-1">{title}</div>
+      <div className="text-xs font-medium text-[var(--color-heading)] mb-1">{title}</div>
       <ReactECharts
         option={option}
         style={{ height: 320, width: "100%" }}
