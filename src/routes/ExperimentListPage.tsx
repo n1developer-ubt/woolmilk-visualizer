@@ -1,8 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   type ColumnDef,
-  type SortingState,
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
@@ -11,22 +10,17 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useExperimentStore } from "../store/experiments";
-import type { ExperimentMeta, OptMode } from "../types/domain";
+import type { ExperimentMeta } from "../types/domain";
 import { summarizeExperiment, type ExperimentSummary } from "../lib/experimentSummary";
 import { formatTimestamp } from "../lib/time";
 import { formatQueryLabel } from "../lib/parseLabels";
+import { OPT_CHIPS, matchesOptChips, optLabel } from "../lib/optMode";
+import { useListFilters } from "../store/listFilters";
 
 interface Row {
   meta: ExperimentMeta;
   summary: ExperimentSummary;
 }
-
-const OPT_LABELS: Record<OptMode, string> = {
-  comp_enc: "comp + enc",
-  comp: "comp",
-  enc: "enc",
-  none: "none",
-};
 
 const NONE_TAG = "__none__";
 
@@ -46,15 +40,19 @@ export function ExperimentListPage() {
     const hasUntagged = experiments.some((e) => !e.querySuffix);
     return hasUntagged ? [...tags, NONE_TAG] : tags;
   }, [experiments]);
-  const allOpt: OptMode[] = ["comp_enc", "comp", "enc", "none"];
   const hasBuffering = useMemo(() => experiments.some((e) => e.buffered !== undefined), [experiments]);
 
-  const [bpsFilter, setBpsFilter] = useState<Set<string>>(new Set());
-  const [bufferedFilter, setBufferedFilter] = useState<Set<"buffered" | "unbuffered">>(new Set());
-  const [optFilter, setOptFilter] = useState<Set<OptMode>>(new Set());
-  const [queryFilter, setQueryFilter] = useState<Set<string>>(new Set());
-  const [search, setSearch] = useState("");
-  const [sorting, setSorting] = useState<SortingState>([{ id: "timestamp", desc: false }]);
+  const {
+    bps: bpsFilter,
+    buffered: bufferedFilter,
+    opt: optFilter,
+    query: queryFilter,
+    search,
+    sorting,
+    toggle,
+    setSearch,
+    setSorting,
+  } = useListFilters();
 
   const rows = useMemo<Row[]>(
     () =>
@@ -65,7 +63,7 @@ export function ExperimentListPage() {
           if (e.buffered === undefined) return false;
           return bufferedFilter.has(e.buffered ? "buffered" : "unbuffered");
         })
-        .filter((e) => (optFilter.size === 0 ? true : optFilter.has(e.optMode)))
+        .filter((e) => matchesOptChips(optFilter, e.compression, e.encoded))
         .filter((e) =>
           queryFilter.size === 0 ? true : queryFilter.has(e.querySuffix ?? NONE_TAG)
         )
@@ -95,7 +93,7 @@ export function ExperimentListPage() {
         cell: ({ row }) => (
           <Link
             to={`/experiments/${encodeURIComponent(row.original.meta.dirName)}`}
-            className="text-white hover:text-[var(--color-accent)]"
+            className="text-[var(--color-heading)] hover:text-[var(--color-accent)]"
           >
             {row.original.meta.experimentName}
           </Link>
@@ -113,8 +111,8 @@ export function ExperimentListPage() {
       },
       {
         id: "opt",
-        header: "Opt mode",
-        accessorFn: (r) => OPT_LABELS[r.meta.optMode],
+        header: "Opt",
+        accessorFn: (r) => optLabel(r.meta.compression, r.meta.encoded),
       },
       {
         id: "batch",
@@ -153,7 +151,8 @@ export function ExperimentListPage() {
     data: rows,
     columns,
     state: { sorting },
-    onSortingChange: setSorting,
+    onSortingChange: (updater) =>
+      setSorting(typeof updater === "function" ? updater(sorting) : updater),
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -162,7 +161,7 @@ export function ExperimentListPage() {
   if (experiments.length === 0) {
     return (
       <div className="px-8 py-12 max-w-3xl mx-auto">
-        <h1 className="text-2xl font-semibold text-white">No experiments loaded</h1>
+        <h1 className="text-2xl font-semibold text-[var(--color-heading)]">No experiments loaded</h1>
         <p className="mt-2 text-[var(--color-muted)]">
           Open a folder first.
         </p>
@@ -173,7 +172,7 @@ export function ExperimentListPage() {
   return (
     <div className="p-6 flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-white">Experiments</h1>
+        <h1 className="text-xl font-semibold text-[var(--color-heading)]">Experiments</h1>
         <div className="text-sm text-[var(--color-muted)]">
           {rows.length} of {experiments.length}
         </div>
@@ -192,12 +191,7 @@ export function ExperimentListPage() {
           label="bps"
           options={allBps}
           selected={bpsFilter}
-          onToggle={(v) => {
-            const next = new Set(bpsFilter);
-            if (next.has(v)) next.delete(v);
-            else next.add(v);
-            setBpsFilter(next);
-          }}
+          onToggle={(v) => toggle("bps", v)}
         />
 
         {hasBuffering && (
@@ -205,26 +199,15 @@ export function ExperimentListPage() {
             label="buffered"
             options={["buffered", "unbuffered"] as const}
             selected={bufferedFilter}
-            onToggle={(v) => {
-              const next = new Set(bufferedFilter);
-              if (next.has(v)) next.delete(v);
-              else next.add(v);
-              setBufferedFilter(next);
-            }}
+            onToggle={(v) => toggle("buffered", v)}
           />
         )}
 
         <FilterChips
           label="opt"
-          options={allOpt}
+          options={OPT_CHIPS}
           selected={optFilter}
-          onToggle={(v) => {
-            const next = new Set(optFilter);
-            if (next.has(v as OptMode)) next.delete(v as OptMode);
-            else next.add(v as OptMode);
-            setOptFilter(next);
-          }}
-          renderLabel={(v) => OPT_LABELS[v as OptMode]}
+          onToggle={(v) => toggle("opt", v)}
         />
 
         {allQueries.length > 0 && (
@@ -232,12 +215,7 @@ export function ExperimentListPage() {
             label="query"
             options={allQueries}
             selected={queryFilter}
-            onToggle={(v) => {
-              const next = new Set(queryFilter);
-              if (next.has(v)) next.delete(v);
-              else next.add(v);
-              setQueryFilter(next);
-            }}
+            onToggle={(v) => toggle("query", v)}
             renderLabel={(v) => (v === NONE_TAG ? "None" : formatQueryLabel(v))}
           />
         )}
@@ -309,7 +287,7 @@ function FilterChips<T extends string>({
             onClick={() => onToggle(opt)}
             className={`px-2 py-1 rounded-md border text-xs ${
               active
-                ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-white"
+                ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-heading)]"
                 : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)]"
             }`}
           >

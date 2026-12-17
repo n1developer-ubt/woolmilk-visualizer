@@ -198,7 +198,7 @@ const SINK_8821 = sinkJson([{ src: 0, thread: 1 }, { src: 1, thread: 1 }]);
 
 function buildFakeRoot(): FakeDir {
   const root = new FakeDir("local-experiments");
-  const exp = root.addDir("20260507_182640_maxbps_buffered_comp_enc");
+  const exp = root.addDir("20260507_182640_maxbps_zstd_10k_buffered_comp_enc_all");
   const itr = exp.addDir("itr_0");
   itr.addFile("source__127.0.0.1_8210.log", SOURCE_LOG_8210);
   itr.addFile("source__127.0.0.1_8211.log", SOURCE_LOG_8211);
@@ -217,10 +217,11 @@ describe("loadFromDirectory", () => {
     const experiments = await loadFromDirectory(root as unknown as FileSystemDirectoryHandle);
     expect(experiments).toHaveLength(1);
     const e = experiments[0];
-    expect(e.dirName).toBe("20260507_182640_maxbps_buffered_comp_enc");
+    expect(e.dirName).toBe("20260507_182640_maxbps_zstd_10k_buffered_comp_enc_all");
     expect(e.bpsLabel).toBe("maxbps");
     expect(e.buffered).toBe(true);
-    expect(e.optMode).toBe("comp_enc");
+    expect(e.compression).toBe("zstd");
+    expect(e.encoded).toBe(true);
     expect(e.iterations).toHaveLength(1);
 
     const itr = e.iterations[0];
@@ -271,7 +272,7 @@ describe("loadFromDirectory", () => {
 
   it("flags a stream as legacy when processing log lacks decoding/encoding/queue_wait", async () => {
     const root = new FakeDir("root");
-    const exp = root.addDir("20260507_182640_maxbps_unbuffered_none");
+    const exp = root.addDir("20260507_182640_maxbps_raw_10k_unbuffered_none_all");
     const itr = exp.addDir("itr_0");
     itr.addFile(
       "source__127.0.0.1_8210.log",

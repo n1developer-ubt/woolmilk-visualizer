@@ -1,5 +1,5 @@
 export type Role = "source" | "processing" | "sink"
-export type OptMode = "comp_enc" | "comp" | "enc" | "none"
+export type Codec = "raw" | "lz4" | "zstd"
 export type TimePair = readonly [
    start: number,
    end: number,
@@ -12,7 +12,8 @@ export interface ExperimentNameParts {
    timestamp: Date
    bpsLabel: string
    buffered?: boolean
-   optMode: OptMode
+   compression: Codec
+   encoded: boolean
    tuplesPerBatchLabel?: string
    querySuffix?: string
    experimentName: string

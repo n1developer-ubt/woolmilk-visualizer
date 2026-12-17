@@ -262,7 +262,8 @@ describe("summarizeExperiment", () => {
       timestamp: new Date(),
       bpsLabel: "maxbps",
       buffered: true,
-      optMode: "none",
+      compression: "raw",
+      encoded: false,
       iterations: [
         { ...itr1, iterationLabel: "itr_0" },
         { ...itr2, iterationLabel: "itr_1" },

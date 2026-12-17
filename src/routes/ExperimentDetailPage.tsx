@@ -4,6 +4,7 @@ import { useExperimentByDir } from "../store/experiments";
 import { summarizeIteration, summarizeExperiment } from "../lib/experimentSummary";
 import { formatBytes, formatTimestamp, formatMBps } from "../lib/time";
 import { formatQueryLabel } from "../lib/parseLabels";
+import { optLabel } from "../lib/optMode";
 
 export function ExperimentDetailPage() {
   const { expDir } = useParams();
@@ -33,15 +34,15 @@ export function ExperimentDetailPage() {
       <div>
         <Link
           to="/experiments"
-          className="inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-white"
+          className="inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-heading)]"
         >
           <ArrowLeft size={14} /> All experiments
         </Link>
-        <h1 className="text-2xl font-semibold text-white mt-1">{meta.experimentName}</h1>
+        <h1 className="text-2xl font-semibold text-[var(--color-heading)] mt-1">{meta.experimentName}</h1>
         <div className="text-xs text-[var(--color-muted)] mt-1">
           {formatTimestamp(meta.timestamp)} · bps={meta.bpsLabel}
           {meta.buffered !== undefined && ` · ${meta.buffered ? "buffered" : "unbuffered"}`} · opt=
-          {meta.optMode}
+          {optLabel(meta.compression, meta.encoded)}
           {meta.querySuffix && ` · query=${formatQueryLabel(meta.querySuffix)}`}
         </div>
       </div>
@@ -56,25 +57,25 @@ export function ExperimentDetailPage() {
       </div>
 
       <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-sm">
-        <h3 className="text-sm font-medium text-white mb-3">Cluster nodes seen</h3>
+        <h3 className="text-sm font-medium text-[var(--color-heading)] mb-3">Cluster nodes seen</h3>
         <div className="flex flex-col gap-1 text-[var(--color-muted)]">
           <div>
-            <span className="text-white">sources:</span>{" "}
+            <span className="text-[var(--color-heading)]">sources:</span>{" "}
             {Array.from(sourceAddrs).sort().join(", ") || "—"}
           </div>
           <div>
-            <span className="text-white">processing:</span>{" "}
+            <span className="text-[var(--color-heading)]">processing:</span>{" "}
             {Array.from(procAddrs).sort().join(", ") || "—"}
           </div>
           <div>
-            <span className="text-white">sinks:</span>{" "}
+            <span className="text-[var(--color-heading)]">sinks:</span>{" "}
             {Array.from(sinkAddrs).sort().join(", ") || "—"}
           </div>
         </div>
       </div>
 
       <div>
-        <h2 className="text-sm font-medium text-white mb-3">Iterations</h2>
+        <h2 className="text-sm font-medium text-[var(--color-heading)] mb-3">Iterations</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {meta.iterations.map((itr) => {
             const s = summarizeIteration(itr);
@@ -85,7 +86,7 @@ export function ExperimentDetailPage() {
                 className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-4 hover:border-[var(--color-accent)] transition-colors"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-base font-medium text-white">{itr.iterationLabel}</span>
+                  <span className="text-base font-medium text-[var(--color-heading)]">{itr.iterationLabel}</span>
                   {s.hasMismatch ? (
                     <span className="inline-flex items-center gap-1 text-xs text-[var(--color-bad)]">
                       <AlertTriangle size={12} /> mismatch
@@ -118,7 +119,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
       <div className="text-xs text-[var(--color-muted)]">{label}</div>
-      <div className="text-lg font-medium text-white mt-1">{value}</div>
+      <div className="text-lg font-medium text-[var(--color-heading)] mt-1">{value}</div>
     </div>
   );
 }
@@ -127,7 +128,7 @@ function KV({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <div className="text-[var(--color-muted)] uppercase tracking-wide">{label}</div>
-      <div className="text-white font-mono">{value}</div>
+      <div className="text-[var(--color-heading)] font-mono">{value}</div>
     </div>
   );
 }

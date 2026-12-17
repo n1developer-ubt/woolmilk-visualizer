@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import ReactECharts from "echarts-for-react";
+import { useChartTheme } from "../../lib/chartTheme";
 import type { IterationRun } from "../../types/domain";
 
 interface Props {
@@ -7,6 +8,7 @@ interface Props {
 }
 
 export function ThroughputChart({ iteration }: Props) {
+  const t = useChartTheme();
   const option = useMemo(() => {
     const labels: string[] = [];
     const sourceData: number[] = [];
@@ -26,35 +28,35 @@ export function ThroughputChart({ iteration }: Props) {
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow" },
-        backgroundColor: "#14161d",
-        borderColor: "#262a36",
-        textStyle: { color: "#e4e6ee" },
+        backgroundColor: t.tooltipBg,
+        borderColor: t.border,
+        textStyle: { color: t.text },
         valueFormatter: (v: number) => `${v.toFixed(2)} MB/s`,
       },
-      legend: { textStyle: { color: "#e4e6ee" }, top: 0 },
+      legend: { textStyle: { color: t.text }, top: 0 },
       grid: { left: 130, right: 20, top: 30, bottom: 30 },
       xAxis: {
         type: "value",
-        axisLabel: { color: "#8a90a3", formatter: (v: number) => `${v.toFixed(1)} MB/s` },
-        splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } },
+        axisLabel: { color: t.muted, formatter: (v: number) => `${v.toFixed(1)} MB/s` },
+        splitLine: { lineStyle: { color: t.split } },
       },
       yAxis: {
         type: "category",
         data: labels,
-        axisLabel: { color: "#e4e6ee" },
+        axisLabel: { color: t.text },
         axisLine: { show: false },
         axisTick: { show: false },
         inverse: true,
       },
       series: [
-        { name: "source", type: "bar", data: sourceData, itemStyle: { color: "#7c5cff" } },
-        { name: "proc in", type: "bar", data: procInData, itemStyle: { color: "#22d3ee" } },
+        { name: "source", type: "bar", data: sourceData, itemStyle: { color: "#2082a7" } },
+        { name: "proc in", type: "bar", data: procInData, itemStyle: { color: "#2ebad5" } },
         { name: "proc out", type: "bar", data: procOutData, itemStyle: { color: "#f472b6" } },
         { name: "sink", type: "bar", data: sinkData, itemStyle: { color: "#34d399" } },
       ],
       animation: false,
     };
-  }, [iteration]);
+  }, [iteration, t]);
 
   if (iteration.streams.length === 0) return null;
   const height = Math.max(160, iteration.streams.length * 60 + 80);

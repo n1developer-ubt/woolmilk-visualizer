@@ -3,13 +3,7 @@ import { useExperimentStore } from "../store/experiments";
 import { buildThroughputMatrix, sortTicks, type TickSortMode } from "../lib/throughputMatrix";
 import { IterationBarChart } from "../components/charts/IterationBarChart";
 import { formatQueryLabel } from "../lib/parseLabels";
-
-const OPT_LABELS: Record<string, string> = {
-  comp: "comp",
-  enc: "enc",
-  comp_enc: "comp + enc",
-  none: "none",
-};
+import { optKeyLabel } from "../lib/optMode";
 
 export function ThroughputChartsPage() {
   const experiments = useExperimentStore((s) => s.experiments);
@@ -44,7 +38,7 @@ export function ThroughputChartsPage() {
   if (experiments.length === 0) {
     return (
       <div className="px-8 py-12 max-w-3xl mx-auto">
-        <h1 className="text-2xl font-semibold text-white">No experiments loaded</h1>
+        <h1 className="text-2xl font-semibold text-[var(--color-heading)]">No experiments loaded</h1>
         <p className="mt-2 text-[var(--color-muted)]">Open a folder first.</p>
       </div>
     );
@@ -53,7 +47,7 @@ export function ThroughputChartsPage() {
   if (papers.length === 0) {
     return (
       <div className="px-8 py-12 max-w-3xl mx-auto">
-        <h1 className="text-2xl font-semibold text-white">No queryable experiments</h1>
+        <h1 className="text-2xl font-semibold text-[var(--color-heading)]">No queryable experiments</h1>
         <p className="mt-2 text-[var(--color-muted)]">
           None of the loaded experiments have a recognised query suffix.
         </p>
@@ -65,7 +59,7 @@ export function ThroughputChartsPage() {
     <div className="p-6 flex flex-col gap-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-white">Throughput by config</h1>
+          <h1 className="text-xl font-semibold text-[var(--color-heading)]">Throughput by config</h1>
           <p className="text-xs text-[var(--color-muted)] mt-1">
             Per-iteration source throughput, grouped by buffered/unbuffered and opt-mode. Click any bar
             to open the iteration detail.
@@ -83,8 +77,8 @@ export function ThroughputChartsPage() {
                   onClick={() => setSelectedQuery(p.query)}
                   className={`px-3 py-1 rounded-md border text-xs ${
                     active
-                      ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-white"
-                      : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-white"
+                      ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-heading)]"
+                      : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-heading)]"
                   }`}
                   title={p.query}
                 >
@@ -117,16 +111,16 @@ export function ThroughputChartsPage() {
                 className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)]/40 p-4"
               >
                 {section.buffered !== undefined && (
-                  <h2 className="text-sm font-medium text-white mb-3">
+                  <h2 className="text-sm font-medium text-[var(--color-heading)] mb-3">
                     {section.buffered ? "Buffered" : "Unbuffered"}
                   </h2>
                 )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {cells.map((cell) => (
                     <IterationBarChart
-                      key={cell.optMode}
+                      key={cell.opt}
                       cell={sortTicks(cell, sortMode)}
-                      title={OPT_LABELS[cell.optMode] ?? cell.optMode}
+                      title={optKeyLabel(cell.opt)}
                       yMax={sharedYMax}
                     />
                   ))}
@@ -163,8 +157,8 @@ function SortPill({
       onClick={onClick}
       className={`px-3 py-1 rounded-md border text-xs ${
         active
-          ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-white"
-          : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-white"
+          ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-heading)]"
+          : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-heading)]"
       }`}
     >
       {children}
