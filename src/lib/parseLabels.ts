@@ -30,6 +30,7 @@ export function bpsBatchTickLabel(
 
 export function formatQueryLabel(suffix: string | undefined | null): string {
   if (!suffix) return "—";
+  if (suffix === "all") return "All";
   const gt = /^gt(.+)$/.exec(suffix);
   if (gt) return `> ${gt[1]}`;
   const lt = /^lt(.+)$/.exec(suffix);

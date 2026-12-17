@@ -8,14 +8,15 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
 import { useExperimentStore } from "../store/experiments";
 import type { ExperimentMeta } from "../types/domain";
 import { summarizeExperiment, type ExperimentSummary } from "../lib/experimentSummary";
 import { formatTimestamp } from "../lib/time";
 import { formatQueryLabel } from "../lib/parseLabels";
-import { OPT_CHIPS, matchesOptChips, optLabel } from "../lib/optMode";
+import { OPT_CHIPS, OPT_CHIP_LABEL, matchesOptChips, optLabel, type OptChip } from "../lib/optMode";
 import { useListFilters } from "../store/listFilters";
+import { FilterPill, PillGroup } from "../components/FilterPill";
 
 interface Row {
   meta: ExperimentMeta;
@@ -23,6 +24,22 @@ interface Row {
 }
 
 const NONE_TAG = "__none__";
+
+/** "maxbps" -> "Max", "100bps" -> "100 bps". */
+function bpsDisplay(label: string): string {
+  if (label === "maxbps") return "Max";
+  const m = /^(\d+(?:\.\d+)?)bps$/.exec(label);
+  return m ? `${m[1]} bps` : label;
+}
+
+const BUFFER_LABEL = { buffered: "Buffered", unbuffered: "Unbuffered" } as const;
+
+const CHIP_CODEC = { NONE: "raw", LZ4: "lz4", ZSTD: "zstd" } as const;
+
+/** runs a single chip would cover on its own: its codec (any encoding), or every encoded run. */
+function chipMatchesOpt(chip: OptChip, e: ExperimentMeta): boolean {
+  return chip === "ENC" ? e.encoded : e.compression === CHIP_CODEC[chip];
+}
 
 export function ExperimentListPage() {
   const experiments = useExperimentStore((s) => s.experiments);
@@ -53,6 +70,26 @@ export function ExperimentListPage() {
     setSearch,
     setSorting,
   } = useListFilters();
+
+  const counts = useMemo(() => {
+    const tally = (keyOf: (e: ExperimentMeta) => string | undefined) => {
+      const m = new Map<string, number>();
+      for (const e of experiments) {
+        const k = keyOf(e);
+        if (k !== undefined) m.set(k, (m.get(k) ?? 0) + 1);
+      }
+      return m;
+    };
+    return {
+      bps: tally((e) => e.bpsLabel),
+      buffered: tally((e) => (e.buffered === undefined ? undefined : e.buffered ? "buffered" : "unbuffered")),
+      opt: new Map(OPT_CHIPS.map((c) => [c, experiments.filter((e) => chipMatchesOpt(c, e)).length])),
+      query: tally((e) => e.querySuffix ?? NONE_TAG),
+    };
+  }, [experiments]);
+  const clearAll = useListFilters((s) => s.clear);
+  const anyFilter =
+    bpsFilter.size + bufferedFilter.size + optFilter.size + queryFilter.size > 0 || search.trim() !== "";
 
   const rows = useMemo<Row[]>(
     () =>
@@ -101,17 +138,17 @@ export function ExperimentListPage() {
       },
       {
         id: "bps",
-        header: "bps",
-        accessorFn: (r) => r.meta.bpsLabel,
+        header: "Rate",
+        accessorFn: (r) => bpsDisplay(r.meta.bpsLabel),
       },
       {
         id: "buffered",
         header: "Buffered",
-        accessorFn: (r) => (r.meta.buffered === undefined ? "—" : r.meta.buffered ? "yes" : "no"),
+        accessorFn: (r) => (r.meta.buffered === undefined ? "—" : r.meta.buffered ? "Yes" : "No"),
       },
       {
         id: "opt",
-        header: "Opt",
+        header: "Optimization",
         accessorFn: (r) => optLabel(r.meta.compression, r.meta.encoded),
       },
       {
@@ -128,18 +165,18 @@ export function ExperimentListPage() {
       },
       {
         id: "iterations",
-        header: "Itr",
+        header: "Iterations",
         accessorFn: (r) => r.summary.iterations,
       },
       {
         id: "duration",
-        header: "Total dur (s)",
+        header: "Duration (s)",
         accessorFn: (r) => r.summary.totalDurationS,
         cell: ({ row }) => row.original.summary.totalDurationS.toFixed(2),
       },
       {
         id: "throughput",
-        header: "Throughput MB/s",
+        header: "Throughput (MB/s)",
         accessorFn: (r) => r.summary.avgThroughputMBps,
         cell: ({ row }) => row.original.summary.avgThroughputMBps.toFixed(2),
       },
@@ -178,47 +215,69 @@ export function ExperimentListPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter by name…"
-          className="px-3 py-1.5 rounded-md bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] placeholder:text-[var(--color-muted)]"
-        />
+      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 flex flex-col gap-4">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1 max-w-sm">
+            <Search
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)] pointer-events-none"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by name"
+              className="w-full pl-9 pr-3 py-2 rounded-lg text-sm bg-[var(--color-bg)] border border-[var(--color-border)] text-[var(--color-text)] placeholder:text-[var(--color-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+            />
+          </div>
+          {anyFilter && (
+            <button
+              onClick={clearAll}
+              className="ml-auto inline-flex items-center gap-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-heading)]"
+            >
+              <X size={14} /> Clear filters
+            </button>
+          )}
+        </div>
 
-        <FilterChips
-          label="bps"
-          options={allBps}
-          selected={bpsFilter}
-          onToggle={(v) => toggle("bps", v)}
-        />
-
-        {hasBuffering && (
-          <FilterChips
-            label="buffered"
-            options={["buffered", "unbuffered"] as const}
-            selected={bufferedFilter}
-            onToggle={(v) => toggle("buffered", v)}
+        <div className="flex flex-wrap gap-x-8 gap-y-4">
+          <FilterGroup
+            label="Rate"
+            options={allBps}
+            selected={bpsFilter}
+            counts={counts.bps}
+            onToggle={(v) => toggle("bps", v)}
+            renderLabel={bpsDisplay}
           />
-        )}
-
-        <FilterChips
-          label="opt"
-          options={OPT_CHIPS}
-          selected={optFilter}
-          onToggle={(v) => toggle("opt", v)}
-        />
-
-        {allQueries.length > 0 && (
-          <FilterChips
-            label="query"
-            options={allQueries}
-            selected={queryFilter}
-            onToggle={(v) => toggle("query", v)}
-            renderLabel={(v) => (v === NONE_TAG ? "None" : formatQueryLabel(v))}
+          {hasBuffering && (
+            <FilterGroup
+              label="Buffering"
+              options={["buffered", "unbuffered"] as const}
+              selected={bufferedFilter}
+              counts={counts.buffered}
+              onToggle={(v) => toggle("buffered", v)}
+              renderLabel={(v) => BUFFER_LABEL[v]}
+            />
+          )}
+          <FilterGroup
+            label="Optimization"
+            options={OPT_CHIPS}
+            selected={optFilter}
+            counts={counts.opt}
+            onToggle={(v) => toggle("opt", v)}
+            renderLabel={(v) => OPT_CHIP_LABEL[v]}
           />
-        )}
+          {allQueries.length > 0 && (
+            <FilterGroup
+              label="Query"
+              options={allQueries}
+              selected={queryFilter}
+              counts={counts.query}
+              onToggle={(v) => toggle("query", v)}
+              renderLabel={(v) => (v === NONE_TAG ? "None" : formatQueryLabel(v))}
+            />
+          )}
+        </div>
       </div>
 
       <div className="overflow-auto rounded-md border border-[var(--color-border)]">
@@ -263,38 +322,33 @@ export function ExperimentListPage() {
   );
 }
 
-function FilterChips<T extends string>({
+function FilterGroup<T extends string>({
   label,
   options,
   selected,
+  counts,
   onToggle,
   renderLabel,
 }: {
   label: string;
   options: readonly T[];
   selected: Set<T>;
+  counts: Map<string, number>;
   onToggle: (v: T) => void;
   renderLabel?: (v: T) => string;
 }) {
   return (
-    <div className="flex items-center gap-1">
-      <span className="text-[var(--color-muted)] mr-1">{label}:</span>
-      {options.map((opt) => {
-        const active = selected.has(opt);
-        return (
-          <button
-            key={opt}
-            onClick={() => onToggle(opt)}
-            className={`px-2 py-1 rounded-md border text-xs ${
-              active
-                ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-heading)]"
-                : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)]"
-            }`}
-          >
-            {renderLabel ? renderLabel(opt) : opt}
-          </button>
-        );
-      })}
-    </div>
+    <PillGroup label={label}>
+      {options.map((opt) => (
+        <FilterPill
+          key={opt}
+          active={selected.has(opt)}
+          onClick={() => onToggle(opt)}
+          count={counts.get(opt) ?? 0}
+        >
+          {renderLabel ? renderLabel(opt) : opt}
+        </FilterPill>
+      ))}
+    </PillGroup>
   );
 }

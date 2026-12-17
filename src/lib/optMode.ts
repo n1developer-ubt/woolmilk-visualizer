@@ -22,11 +22,21 @@ export function optKey(compression: Codec, encoded: boolean): OptKey {
   return encoded ? `${compression}_enc` : compression;
 }
 
-/** "NONE", "ENC", "LZ4", "LZ4 + ENC", "ZSTD", "ZSTD + ENC". */
+/** display names for the filter chips. */
+export const OPT_CHIP_LABEL: Record<OptChip, string> = {
+  NONE: "None",
+  LZ4: "LZ4",
+  ZSTD: "Zstd",
+  ENC: "Encoded",
+};
+
+const CODEC_LABEL: Record<Codec, string> = { raw: "None", lz4: "LZ4", zstd: "Zstd" };
+
+/** "None", "Encoded", "LZ4", "LZ4 + Encoded", "Zstd", "Zstd + Encoded". */
 export function optLabel(compression: Codec, encoded: boolean): string {
-  if (compression === "raw") return encoded ? "ENC" : "NONE";
-  const codec = compression.toUpperCase();
-  return encoded ? `${codec} + ENC` : codec;
+  if (compression === "raw") return encoded ? "Encoded" : "None";
+  const codec = CODEC_LABEL[compression];
+  return encoded ? `${codec} + Encoded` : codec;
 }
 
 export function optKeyLabel(key: OptKey): string {

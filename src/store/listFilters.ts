@@ -16,6 +16,7 @@ interface ListFilterStore {
   ) => void;
   setSearch: (search: string) => void;
   setSorting: (sorting: SortingState) => void;
+  clear: () => void;
 }
 
 export const useListFilters = create<ListFilterStore>((set) => ({
@@ -34,4 +35,5 @@ export const useListFilters = create<ListFilterStore>((set) => ({
     }),
   setSearch: (search) => set({ search }),
   setSorting: (sorting) => set({ sorting }),
+  clear: () => set({ bps: new Set(), buffered: new Set(), opt: new Set(), query: new Set(), search: "" }),
 }));

@@ -11,15 +11,15 @@ const pick = (...chips: OptChip[]) =>
 describe("optLabel", () => {
   it("names each combination", () => {
     expect(ALL.map(([c, e]) => optLabel(c, e))).toEqual([
-      "NONE", "ENC", "LZ4", "LZ4 + ENC", "ZSTD", "ZSTD + ENC",
+      "None", "Encoded", "LZ4", "LZ4 + Encoded", "Zstd", "Zstd + Encoded",
     ]);
   });
 });
 
 describe("matchesOptChips", () => {
   it("matches everything with no chips", () => expect(pick()).toHaveLength(6));
-  it("NONE is raw without encoding", () => expect(pick("NONE")).toEqual(["NONE"]));
-  it("ENC alone is every encoded run", () => expect(pick("ENC")).toEqual(["ENC", "LZ4 + ENC", "ZSTD + ENC"]));
-  it("codec + ENC is that codec encoded", () => expect(pick("ZSTD", "ENC")).toEqual(["ZSTD + ENC"]));
-  it("codecs are OR'd", () => expect(pick("LZ4", "ZSTD")).toEqual(["LZ4", "ZSTD"]));
+  it("NONE is raw without encoding", () => expect(pick("NONE")).toEqual(["None"]));
+  it("ENC alone is every encoded run", () => expect(pick("ENC")).toEqual(["Encoded", "LZ4 + Encoded", "Zstd + Encoded"]));
+  it("codec + ENC is that codec encoded", () => expect(pick("ZSTD", "ENC")).toEqual(["Zstd + Encoded"]));
+  it("codecs are OR'd", () => expect(pick("LZ4", "ZSTD")).toEqual(["LZ4", "Zstd"]));
 });

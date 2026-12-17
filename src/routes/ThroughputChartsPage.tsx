@@ -4,6 +4,7 @@ import { buildThroughputMatrix, sortTicks, type TickSortMode } from "../lib/thro
 import { IterationBarChart } from "../components/charts/IterationBarChart";
 import { formatQueryLabel } from "../lib/parseLabels";
 import { optKeyLabel } from "../lib/optMode";
+import { FilterPill, PillGroup } from "../components/FilterPill";
 
 export function ThroughputChartsPage() {
   const experiments = useExperimentStore((s) => s.experiments);
@@ -57,47 +58,35 @@ export function ThroughputChartsPage() {
 
   return (
     <div className="p-6 flex flex-col gap-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-[var(--color-heading)]">Throughput by config</h1>
-          <p className="text-xs text-[var(--color-muted)] mt-1">
-            Per-iteration source throughput, grouped by buffered/unbuffered and opt-mode. Click any bar
-            to open the iteration detail.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-xl font-semibold text-[var(--color-heading)]">Throughput by config</h1>
+        <p className="text-sm text-[var(--color-muted)] mt-1">
+          Per-iteration source throughput, grouped by buffering and optimization. Click any bar to
+          open the iteration detail.
+        </p>
+      </div>
 
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-1">
-            <span className="text-xs text-[var(--color-muted)] mr-2">query:</span>
-            {papers.map((p) => {
-              const active = p.query === activeQuery;
-              return (
-                <button
-                  key={p.query}
-                  onClick={() => setSelectedQuery(p.query)}
-                  className={`px-3 py-1 rounded-md border text-xs ${
-                    active
-                      ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-heading)]"
-                      : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-heading)]"
-                  }`}
-                  title={p.query}
-                >
-                  {formatQueryLabel(p.query)}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-1">
-            <span className="text-xs text-[var(--color-muted)] mr-2">sort x:</span>
-            <SortPill active={sortMode === "config"} onClick={() => setSortMode("config")}>
-              bps/batch
-            </SortPill>
-            <SortPill active={sortMode === "throughput"} onClick={() => setSortMode("throughput")}>
-              throughput
-            </SortPill>
-          </div>
-        </div>
+      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 flex flex-wrap gap-x-8 gap-y-4">
+        <PillGroup label="Query">
+          {papers.map((p) => (
+            <FilterPill
+              key={p.query}
+              active={p.query === activeQuery}
+              onClick={() => setSelectedQuery(p.query)}
+              title={p.query}
+            >
+              {formatQueryLabel(p.query)}
+            </FilterPill>
+          ))}
+        </PillGroup>
+        <PillGroup label="Sort by">
+          <FilterPill active={sortMode === "config"} onClick={() => setSortMode("config")}>
+            Rate and batch
+          </FilterPill>
+          <FilterPill active={sortMode === "throughput"} onClick={() => setSortMode("throughput")}>
+            Throughput
+          </FilterPill>
+        </PillGroup>
       </div>
 
       {activePaper && (
@@ -141,27 +130,4 @@ function niceStep(max: number): number {
   if (max <= 1000) return 100;
   const order = Math.pow(10, Math.floor(Math.log10(max)));
   return order;
-}
-
-function SortPill({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-3 py-1 rounded-md border text-xs ${
-        active
-          ? "bg-[var(--color-accent-soft)] border-[var(--color-accent)] text-[var(--color-heading)]"
-          : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-heading)]"
-      }`}
-    >
-      {children}
-    </button>
-  );
 }

@@ -81,6 +81,8 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
           color: t.muted,
           rotate: cell.ticks.length > 4 ? 30 : 0,
           interval: 0,
+          // "maxbps/10k" -> "Max / 10k"
+          formatter: (tick: string) => tick.replace(/^maxbps\//, "Max / ").replace(/^(\d+(?:\.\d+)?)bps\//, "$1 bps / "),
         },
         axisLine: { lineStyle: { color: t.border } },
       },
