@@ -14,8 +14,6 @@ export interface SavedFolder {
   experimentCount: number;
   iterationCount: number;
   savedAt: number;
-  /** when the folder was last read from disk; selecting it does not change this. */
-  readAt?: number;
   /** only used to reopen the last folder after a reload; not shown. */
   lastOpenedAt: number;
 }
@@ -107,7 +105,6 @@ export async function saveFolder(
     experimentCount: experiments.length,
     iterationCount: experiments.reduce((acc, e) => acc + e.iterations.length, 0),
     savedAt: existing?.savedAt ?? now,
-    readAt: now,
     lastOpenedAt: now,
   };
   const db = await openDb();

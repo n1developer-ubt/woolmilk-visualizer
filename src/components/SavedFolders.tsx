@@ -1,5 +1,4 @@
 import { useNavigate } from "react-router-dom";
-import { formatDistanceToNowStrict } from "date-fns";
 import { Folder, Loader2, Pencil, RefreshCw, X } from "lucide-react";
 import { useExperimentStore } from "../store/experiments";
 import { folderTitle, type SavedFolder } from "../lib/savedFolders";
@@ -35,11 +34,6 @@ function useFolderActions() {
 function useBusyName() {
   const loading = useExperimentStore((s) => s.loading);
   return loading.phase === "reading" || loading.phase === "parsing" ? loading.rootName : null;
-}
-
-/** when the stored copy was read from disk. */
-function readAgo(f: SavedFolder): string {
-  return `read ${formatDistanceToNowStrict(f.readAt ?? f.savedAt)} ago`;
 }
 
 function ActionButton({
@@ -111,7 +105,7 @@ export function SidebarFolders({ collapsed }: { collapsed: boolean }) {
                       {folderTitle(f)}
                     </div>
                     <div className="text-xs opacity-70 truncate">
-                      {f.experimentCount} runs · {readAgo(f)}
+                      {f.experimentCount} runs
                     </div>
                   </div>
                   <div className="hidden group-hover:flex items-center">
@@ -176,7 +170,7 @@ export function RecentFolders() {
                 <div className="font-medium text-[var(--color-heading)] truncate">{folderTitle(f)}</div>
                 {f.label && <div className="text-xs text-[var(--color-muted)] truncate">{f.name}</div>}
                 <div className="text-xs text-[var(--color-muted)] mt-1">
-                  {f.experimentCount} runs · {f.iterationCount} iterations · {readAgo(f)}
+                  {f.experimentCount} runs · {f.iterationCount} iterations
                 </div>
               </div>
               <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
