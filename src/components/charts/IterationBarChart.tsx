@@ -2,42 +2,49 @@ import { useMemo } from "react";
 import ReactECharts from "echarts-for-react";
 import { useChartTheme } from "../../lib/chartTheme";
 import { useNavigate } from "react-router-dom";
-import type { ChartCell, IterationBar } from "../../lib/throughputMatrix";
-import { batchColor } from "../../lib/colors";
+import type { BarChartData, ChartBar } from "../../lib/barChartData";
+import { useExperimentStore } from "../../store/experiments";
 
 interface Props {
-  cell: ChartCell;
+  data: BarChartData;
   title: string;
   yMax?: number;
+  /** off when comparing folders; the page shows one legend for all charts instead. */
+  showLegend?: boolean;
+}
+
+interface BarMeta extends ChartBar {
+  folderId?: string;
+  folderTitle?: string;
 }
 
 interface BarParam {
   seriesName: string;
   axisValue: string;
   value: number | null;
-  data: { barMeta?: IterationBar };
+  color: string;
+  data: { barMeta?: BarMeta };
 }
 
-export function IterationBarChart({ cell, title, yMax }: Props) {
+export function IterationBarChart({ data, title, yMax, showLegend = true }: Props) {
   const t = useChartTheme();
   const navigate = useNavigate();
+  const activeFolderId = useExperimentStore((s) => s.activeFolderId);
+  const openSaved = useExperimentStore((s) => s.openSaved);
+  const isEmpty = data.ticks.length === 0;
 
   const option = useMemo(() => {
-    if (cell.isEmpty) return null;
-    const seriesIndices = Array.from({ length: cell.maxBarsPerTick }, (_, i) => i);
-
-    const series = seriesIndices.map((seriesIdx) => ({
-      name: `itr ${seriesIdx + 1}`,
+    if (isEmpty) return null;
+    const series = data.series.map((s) => ({
+      // echarts merges series with the same name, so keep names unique per folder.
+      name: s.folderId ? `${s.folderId}:${s.name}` : s.name,
       type: "bar" as const,
-      data: cell.ticks.map((tick) => {
-        const bar = cell.barsPerTick[tick]?.[seriesIdx];
+      data: s.bars.map((bar) => {
         if (!bar) return { value: null };
-        return {
-          value: bar.throughputMBps,
-          barMeta: bar,
-        };
+        const barMeta: BarMeta = { ...bar, folderId: s.folderId, folderTitle: s.folderTitle };
+        return { value: bar.throughputMBps, barMeta };
       }),
-      itemStyle: { color: batchColor(seriesIdx) },
+      itemStyle: { color: s.color },
       emphasis: { focus: "series" as const, scale: false },
       cursor: "pointer",
     }));
@@ -58,9 +65,10 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
             if (p.value == null) continue;
             const meta = p.data?.barMeta;
             const dir = meta?.expDir ?? "";
-            const itr = meta?.itrLabel ?? p.seriesName;
+            const itr = meta?.meanOf ? `mean of ${meta.meanOf} iterations` : meta?.itrLabel ?? p.seriesName;
+            const who = meta?.folderTitle ? `<b>${meta.folderTitle}</b> · ` : "";
             lines.push(
-              `<div>${p.seriesName} · ${itr} — ${p.value.toFixed(2)} MB/s<br/><span style="opacity:.6;font-size:11px">${dir}</span></div>`
+              `<div><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${p.color};margin-right:6px"></span>${who}${itr} — ${p.value.toFixed(2)} MB/s<br/><span style="opacity:.6;font-size:11px">${dir}</span></div>`
             );
           }
           lines.push(`<div style="opacity:.5;font-size:10px;margin-top:4px">click a bar to open</div>`);
@@ -68,6 +76,7 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
         },
       },
       legend: {
+        show: showLegend,
         textStyle: { color: t.muted },
         top: 0,
         right: 0,
@@ -76,10 +85,10 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
       grid: { left: 50, right: 12, top: 30, bottom: 60 },
       xAxis: {
         type: "category",
-        data: cell.ticks,
+        data: data.ticks,
         axisLabel: {
           color: t.muted,
-          rotate: cell.ticks.length > 4 ? 30 : 0,
+          rotate: data.ticks.length > 4 ? 30 : 0,
           interval: 0,
           // "maxbps/10k" -> "Max / 10k"
           formatter: (tick: string) => tick.replace(/^maxbps\//, "Max / ").replace(/^(\d+(?:\.\d+)?)bps\//, "$1 bps / "),
@@ -98,22 +107,27 @@ export function IterationBarChart({ cell, title, yMax }: Props) {
       series,
       animation: false,
     };
-  }, [cell, yMax, t]);
+  }, [data, isEmpty, yMax, t, showLegend]);
 
   const onEvents = useMemo(
     () => ({
-      click: (params: { data?: { barMeta?: IterationBar } }) => {
+      click: async (params: { data?: { barMeta?: BarMeta } }) => {
         const meta = params?.data?.barMeta;
         if (!meta) return;
+        // a bar from another compared folder: show that folder first so the run exists.
+        if (meta.folderId && meta.folderId !== activeFolderId && !(await openSaved(meta.folderId))) return;
+        // a mean bar opens the run, an iteration bar opens that iteration.
         navigate(
-          `/experiments/${encodeURIComponent(meta.expDir)}/${encodeURIComponent(meta.itrLabel)}`
+          meta.meanOf
+            ? `/experiments/${encodeURIComponent(meta.expDir)}`
+            : `/experiments/${encodeURIComponent(meta.expDir)}/${encodeURIComponent(meta.itrLabel)}`
         );
       },
     }),
-    [navigate]
+    [navigate, activeFolderId, openSaved]
   );
 
-  if (cell.isEmpty || option === null) {
+  if (isEmpty || option === null) {
     return (
       <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex flex-col h-[320px]">
         <div className="text-xs font-medium text-[var(--color-heading)]">{title}</div>
