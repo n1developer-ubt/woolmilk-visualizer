@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
   BarChart3,
@@ -6,12 +7,14 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  RefreshCw,
   Sun,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useExperimentStore } from "../store/experiments";
 import { useUi } from "../store/ui";
+import { SidebarFolders } from "./SavedFolders";
+import { folderTitle } from "../lib/savedFolders";
 
 const linkBase = "flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors";
 
@@ -20,7 +23,15 @@ export function Layout() {
   const expCount = useExperimentStore((s) => s.experiments.length);
   const reset = useExperimentStore((s) => s.reset);
   const { sidebarCollapsed: collapsed, toggleSidebar, theme, toggleTheme } = useUi();
+  const restore = useExperimentStore((s) => s.restore);
+  const activeFolder = useExperimentStore((s) => s.savedFolders.find((f) => f.id === s.activeFolderId));
+  const shownName = activeFolder ? folderTitle(activeFolder) : loading.rootName;
   const loaded = expCount > 0;
+
+  // reopen the last folder from browser storage once on startup.
+  useEffect(() => {
+    void restore();
+  }, [restore]);
 
   return (
     <div className="flex min-h-screen w-full">
@@ -43,7 +54,7 @@ export function Layout() {
           />
         </div>
 
-        <nav className="px-2 py-4 flex flex-col gap-1">
+        <nav className="px-2 py-4 flex flex-col gap-1 shrink-0">
           <NavItem to="/" end icon={FolderOpen} label="Open folder" collapsed={collapsed} />
           <NavItem
             to="/experiments"
@@ -62,30 +73,28 @@ export function Layout() {
           />
         </nav>
 
+        <SidebarFolders collapsed={collapsed} />
+
         <div
-          className={`mt-auto p-3 border-t border-[var(--color-border)] text-xs text-[var(--color-muted)] flex flex-col gap-2 ${collapsed ? "items-center" : ""}`}
+          className={`mt-auto shrink-0 p-3 border-t border-[var(--color-border)] text-xs text-[var(--color-muted)] flex flex-col gap-2 ${collapsed ? "items-center" : ""}`}
         >
-          {!collapsed &&
-            (loading.rootName ? (
-              <div>
-                <div className="truncate text-[var(--color-text)]" title={loading.rootName}>
-                  {loading.rootName}
-                </div>
-                <div className="opacity-70">phase: {loading.phase}</div>
-              </div>
-            ) : (
-              <div>No folder loaded</div>
-            ))}
           {loading.phase === "done" &&
+            shownName &&
             (collapsed ? (
-              <IconButton onClick={reset} title="Clear loaded folder" icon={RefreshCw} />
+              <IconButton onClick={reset} title={`Close ${shownName}`} icon={X} />
             ) : (
-              <button
-                onClick={reset}
-                className="flex items-center gap-1 text-xs text-[var(--color-muted)] hover:text-[var(--color-heading)]"
-              >
-                <RefreshCw size={12} /> Clear
-              </button>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="truncate text-[var(--color-text)]" title={shownName}>
+                  Showing {shownName}
+                </span>
+                <button
+                  onClick={reset}
+                  title="Close folder"
+                  className="ml-auto shrink-0 inline-flex items-center gap-1 hover:text-[var(--color-heading)]"
+                >
+                  <X size={12} /> Close
+                </button>
+              </div>
             ))}
           <IconButton
             onClick={toggleTheme}
