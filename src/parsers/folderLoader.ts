@@ -18,6 +18,8 @@ export interface LoadProgress {
   filesParsed: number;
   iterationsFound: number;
   experimentsFound: number;
+  /** set when the runs are read from a subfolder of the chosen folder, e.g. "results". */
+  subfolder?: string;
 }
 
 type ProgressCb = (p: LoadProgress) => void;
@@ -264,9 +266,26 @@ function buildIteration(
   };
 }
 
+/** subfolder checked when the chosen folder itself holds no runs, e.g. an experiment folder. */
+const RESULTS_DIR = "results";
+
 export async function loadFromDirectory(
   rootHandle: FileSystemDirectoryHandle,
   onProgress: ProgressCb = () => {}
+): Promise<ExperimentMeta[]> {
+  const experiments = await loadExperiments(rootHandle, onProgress);
+  if (experiments.length > 0) return experiments;
+  const results = (await readEntries(rootHandle)).find(
+    (e) => e.name === RESULTS_DIR && e.handle.kind === "directory"
+  );
+  if (!results) return experiments;
+  return loadExperiments(results.handle as FileSystemDirectoryHandle, onProgress, RESULTS_DIR);
+}
+
+async function loadExperiments(
+  rootHandle: FileSystemDirectoryHandle,
+  onProgress: ProgressCb,
+  subfolder?: string
 ): Promise<ExperimentMeta[]> {
   const progress: LoadProgress = {
     phase: "reading",
@@ -274,6 +293,7 @@ export async function loadFromDirectory(
     filesParsed: 0,
     iterationsFound: 0,
     experimentsFound: 0,
+    subfolder,
   };
   onProgress(progress);
 

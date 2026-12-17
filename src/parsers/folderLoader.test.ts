@@ -323,4 +323,29 @@ describe("loadFromDirectory", () => {
     expect(s.legacy).toBe(true);
     expect(s.batchCounts.match).toBe(true);
   });
+
+  it("reads the results subfolder when the chosen folder has no runs of its own", async () => {
+    const root = new FakeDir("scale-6-6-2-noextra");
+    root.addFile("spec.json", "{}");
+    const results = root.addDir("results");
+    const exp = results.addDir("20260507_182640_maxbps_zstd_10k_buffered_comp_enc_all");
+    const itr = exp.addDir("itr_0");
+    itr.addFile("source__127.0.0.1_8210.log", SOURCE_LOG_8210);
+    itr.addFile("sink__127.0.0.1_8820.json", SINK_8820);
+    const seen: (string | undefined)[] = [];
+    const experiments = await loadFromDirectory(
+      root as unknown as FileSystemDirectoryHandle,
+      (p) => seen.push(p.subfolder)
+    );
+    expect(experiments.map((e) => e.dirName)).toEqual([
+      "20260507_182640_maxbps_zstd_10k_buffered_comp_enc_all",
+    ]);
+    expect(seen).toContain("results");
+  });
+
+  it("returns nothing when neither the folder nor results holds runs", async () => {
+    const root = new FakeDir("empty");
+    root.addDir("results").addFile("notes.txt", "x");
+    expect(await loadFromDirectory(root as unknown as FileSystemDirectoryHandle)).toEqual([]);
+  });
 });

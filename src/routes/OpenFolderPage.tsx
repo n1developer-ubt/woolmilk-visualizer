@@ -99,7 +99,8 @@ export function OpenFolderPage() {
             <>
               <Loader2 className="animate-spin text-[var(--color-accent)]" size={40} />
               <div className="text-[var(--color-heading)] font-medium">
-                {loading.phase === "reading" ? "Reading" : "Parsing"} {loading.rootName}…
+                {loading.phase === "reading" ? "Reading" : "Parsing"} {loading.rootName}
+                {loading.progress?.subfolder ? `/${loading.progress.subfolder}` : ""}…
               </div>
               {loading.progress && (
                 <div className="text-sm text-[var(--color-muted)]">

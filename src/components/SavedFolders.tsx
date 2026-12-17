@@ -1,11 +1,17 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Folder, Loader2, Pencil, RefreshCw, X } from "lucide-react";
 import { useExperimentStore } from "../store/experiments";
 import { folderTitle, type SavedFolder } from "../lib/savedFolders";
 
+/** stay on the charts page when switching folders; anything else (home, a run's detail) goes to the list. */
+function pageAfterSwitch(pathname: string): string {
+  return pathname === "/charts" ? "/charts" : "/experiments";
+}
+
 /** open / refresh / rename / forget, shared by the sidebar and the home page. */
 function useFolderActions() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const openSaved = useExperimentStore((s) => s.openSaved);
   const refreshSaved = useExperimentStore((s) => s.refreshSaved);
   const removeSaved = useExperimentStore((s) => s.removeSaved);
@@ -13,11 +19,11 @@ function useFolderActions() {
 
   return {
     open: async (f: SavedFolder) => {
-      if (await openSaved(f.id)) navigate("/experiments");
+      if (await openSaved(f.id)) navigate(pageAfterSwitch(pathname));
     },
     refresh: async (f: SavedFolder) => {
       if (!f.handle) return;
-      if (await refreshSaved(f.id)) navigate("/experiments");
+      if (await refreshSaved(f.id)) navigate(pageAfterSwitch(pathname));
       else window.alert(`Could not read “${f.name}”. Allow access when the browser asks, or open the folder again.`);
     },
     rename: async (f: SavedFolder) => {
