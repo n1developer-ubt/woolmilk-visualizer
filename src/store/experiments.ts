@@ -1,6 +1,16 @@
 import { create } from "zustand";
 import type { ExperimentMeta } from "../types/domain";
 import { loadFromDirectory, type LoadProgress } from "../parsers/folderLoader";
+import {
+  ensureReadPermission,
+  listSavedFolders,
+  loadSavedExperiments,
+  removeSavedFolder,
+  renameSavedFolder,
+  saveFolder,
+  touchFolder,
+  type SavedFolder,
+} from "../lib/savedFolders";
 
 export type LoadingPhase = "idle" | "reading" | "parsing" | "done" | "error";
 
@@ -14,7 +24,19 @@ export interface LoadingState {
 interface ExperimentStore {
   experiments: ExperimentMeta[];
   loading: LoadingState;
+  /** folders remembered in IndexedDB, in the order they were added. */
+  savedFolders: SavedFolder[];
+  /** id of the saved folder currently shown, if any. */
+  activeFolderId: string | null;
   loadDirectory: (handle: FileSystemDirectoryHandle) => Promise<void>;
+  /** shows a saved folder from its stored copy; no disk access. */
+  openSaved: (id: string) => Promise<boolean>;
+  /** re-reads a saved folder from disk and updates its stored copy. */
+  refreshSaved: (id: string) => Promise<boolean>;
+  removeSaved: (id: string) => Promise<void>;
+  renameSaved: (id: string, label: string) => Promise<void>;
+  /** loads the saved-folder list and reopens the last folder used. */
+  restore: () => Promise<void>;
   reset: () => void;
 }
 
@@ -25,12 +47,39 @@ const initialLoading: LoadingState = {
   rootName: null,
 };
 
-export const useExperimentStore = create<ExperimentStore>((set) => ({
+function doneLoading(name: string, experiments: ExperimentMeta[]): LoadingState {
+  return {
+    phase: "done",
+    progress: {
+      phase: "done",
+      experimentsFound: experiments.length,
+      iterationsFound: experiments.reduce((acc, e) => acc + e.iterations.length, 0),
+      filesParsed: 0,
+      filesScanned: 0,
+    },
+    error: null,
+    rootName: name,
+  };
+}
+
+async function savedList(): Promise<SavedFolder[]> {
+  try {
+    return await listSavedFolders();
+  } catch {
+    return [];
+  }
+}
+
+export const useExperimentStore = create<ExperimentStore>((set, get) => ({
   experiments: [],
   loading: initialLoading,
+  savedFolders: [],
+  activeFolderId: null,
+
   loadDirectory: async (handle) => {
     set({
       experiments: [],
+      activeFolderId: null,
       loading: { phase: "reading", progress: null, error: null, rootName: handle.name },
     });
     try {
@@ -39,21 +88,15 @@ export const useExperimentStore = create<ExperimentStore>((set) => ({
           loading: { ...state.loading, phase: progress.phase, progress },
         }));
       });
-      set({
-        experiments,
-        loading: {
-          phase: "done",
-          progress: {
-            phase: "done",
-            experimentsFound: experiments.length,
-            iterationsFound: experiments.reduce((acc, e) => acc + e.iterations.length, 0),
-            filesParsed: 0,
-            filesScanned: 0,
-          },
-          error: null,
-          rootName: handle.name,
-        },
-      });
+      set({ experiments, loading: doneLoading(handle.name, experiments) });
+      if (experiments.length === 0) return;
+      try {
+        const saved = await saveFolder(handle, experiments);
+        set({ activeFolderId: saved.id, savedFolders: await savedList() });
+      } catch (e) {
+        // storage full or blocked: the folder is still shown, just not remembered.
+        console.warn("could not save folder", e);
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       set({
@@ -62,9 +105,52 @@ export const useExperimentStore = create<ExperimentStore>((set) => ({
     }
   },
 
+  openSaved: async (id) => {
+    const folder = get().savedFolders.find((f) => f.id === id);
+    if (!folder) return false;
+    const experiments = await loadSavedExperiments(id).catch(() => undefined);
+    if (!experiments) return false;
+    set({ experiments, activeFolderId: id, loading: doneLoading(folder.name, experiments) });
+    await touchFolder(id).catch(() => undefined);
+    set({ savedFolders: await savedList() });
+    return true;
+  },
+
+  refreshSaved: async (id) => {
+    const folder = get().savedFolders.find((f) => f.id === id);
+    if (!folder?.handle) return false;
+    try {
+      if (!(await ensureReadPermission(folder.handle))) return false;
+    } catch {
+      return false;
+    }
+    await get().loadDirectory(folder.handle);
+    return get().loading.phase === "done";
+  },
+
+  removeSaved: async (id) => {
+    await removeSavedFolder(id).catch(() => undefined);
+    if (get().activeFolderId === id) get().reset();
+    set({ savedFolders: await savedList() });
+  },
+
+  renameSaved: async (id, label) => {
+    await renameSavedFolder(id, label).catch(() => undefined);
+    set({ savedFolders: await savedList() });
+  },
+
+  restore: async () => {
+    const savedFolders = await savedList();
+    set({ savedFolders });
+    if (savedFolders.length === 0 || get().experiments.length > 0) return;
+    const last = savedFolders.reduce((a, b) => (b.lastOpenedAt > a.lastOpenedAt ? b : a));
+    await get().openSaved(last.id);
+  },
+
   reset: () =>
     set({
       experiments: [],
+      activeFolderId: null,
       loading: initialLoading,
     }),
 }));

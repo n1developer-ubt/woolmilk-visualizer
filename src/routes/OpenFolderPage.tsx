@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FolderOpen, AlertTriangle, Loader2, UploadCloud } from "lucide-react";
 import { useExperimentStore } from "../store/experiments";
+import { RecentFolders } from "../components/SavedFolders";
 
 declare global {
   interface Window {
@@ -142,6 +143,8 @@ export function OpenFolderPage() {
             <AlertTriangle size={14} /> {error}
           </div>
         )}
+
+        <RecentFolders />
       </div>
     </div>
   );
