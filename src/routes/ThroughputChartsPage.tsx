@@ -7,7 +7,7 @@ import { formatQueryLabel, parseBatchNumeric } from "../lib/parseLabels";
 import { OPT_KEYS, optKeyLabel } from "../lib/optMode";
 import { FilterPill, PillGroup } from "../components/FilterPill";
 import { useChartFilters, type ChartGroupBy, type Encoding } from "../store/chartFilters";
-import { batchColor, FOLDER_COLOR_SETS, folderColor } from "../lib/colors";
+import { batchColor, folderColor, folderColorSet } from "../lib/colors";
 import { cellToChart, cellToMeanChart, chartMax, mergeCharts, sortChartTicks, type BarChartData } from "../lib/barChartData";
 import { folderTitle, loadSavedExperiments } from "../lib/savedFolders";
 import type { Codec, ExperimentMeta } from "../types/domain";
@@ -281,7 +281,7 @@ export function ThroughputChartsPage() {
         {savedFolders.length > 1 && (
           <>
             <div className="flex flex-wrap gap-x-8 gap-y-4">
-              <PillGroup label="Compare folders">
+              <PillGroup label="Experiments to compare">
                 {savedFolders.map((f, slot) => (
                   <FilterPill
                     key={f.id}
@@ -304,9 +304,9 @@ export function ThroughputChartsPage() {
                   <FilterPill
                     active={sharedOnly}
                     onClick={() => setSharedOnly(true)}
-                    title="Only configurations every selected folder has"
+                    title="Only configurations every selected experiment has"
                   >
-                    In all folders
+                    Shared by all
                   </FilterPill>
                 </PillGroup>
               )}
@@ -450,7 +450,7 @@ function Swatch({ color }: { color: string }) {
 
 /** the three iteration shades of a folder's colour set. */
 function Swatches({ slot }: { slot: number }) {
-  const set = FOLDER_COLOR_SETS[slot % FOLDER_COLOR_SETS.length];
+  const set = folderColorSet(slot);
   return (
     <span className="inline-flex gap-0.5" aria-hidden="true">
       {set.map((c) => (

@@ -188,6 +188,8 @@ export function TimelineGantt({ iteration, showSinkWork = false }: Props) {
     });
     return {
       tooltip: {
+        // render on the page body so the sidebar never covers it.
+        appendTo: "body",
         backgroundColor: t.tooltipBg,
         borderColor: t.border,
         textStyle: { color: t.text },

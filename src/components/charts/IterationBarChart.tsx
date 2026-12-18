@@ -51,6 +51,8 @@ export function IterationBarChart({ data, title, yMax, showLegend = true }: Prop
 
     return {
       tooltip: {
+        // render on the page body so the sidebar never covers it.
+        appendTo: "body",
         trigger: "axis",
         axisPointer: { type: "shadow" },
         backgroundColor: t.tooltipBg,
