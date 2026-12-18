@@ -16,6 +16,7 @@ declare global {
 export function OpenFolderPage() {
   const loading = useExperimentStore((s) => s.loading);
   const loadDirectory = useExperimentStore((s) => s.loadDirectory);
+  const loadDirectories = useExperimentStore((s) => s.loadDirectories);
   const navigate = useNavigate();
   const [dragging, setDragging] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
@@ -42,18 +43,33 @@ export function OpenFolderPage() {
     }
   }
 
+  // several folders: each is saved to the list, the first with runs is shown.
+  async function openMany(handles: FileSystemDirectoryHandle[]) {
+    setDropError(null);
+    const { loaded, skipped } = await loadDirectories(handles);
+    const note = skipped.map((s) => `“${s.name}” (${s.reason})`).join(", ");
+    if (loaded.length === 0) setDropError(`No experiment runs found in ${note}.`);
+    else if (skipped.length > 0) setDropError(`Added ${loaded.length} of ${handles.length} folders. Skipped ${note}.`);
+    else navigate("/experiments");
+  }
+
   async function onDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragging(false);
     if (isLoading) return;
-    // the handle must be requested synchronously, before the drop event finishes.
-    const item = Array.from(e.dataTransfer.items).find((i) => i.kind === "file");
-    const handle = await item?.getAsFileSystemHandle?.();
-    if (!handle || handle.kind !== "directory") {
-      setDropError("Drop a folder, not a file.");
+    // the handles must be requested synchronously, before the drop event finishes.
+    const pending = Array.from(e.dataTransfer.items)
+      .filter((i) => i.kind === "file")
+      .map((i) => i.getAsFileSystemHandle?.() ?? Promise.resolve(null));
+    const handles = (await Promise.all(pending)).filter(
+      (h): h is FileSystemDirectoryHandle => h?.kind === "directory"
+    );
+    if (handles.length === 0) {
+      setDropError("Drop one or more folders, not files.");
       return;
     }
-    await open(handle as FileSystemDirectoryHandle);
+    if (handles.length === 1) await open(handles[0]);
+    else await openMany(handles);
   }
 
   const error = loading.phase === "error" ? loading.error : dropError;
@@ -64,7 +80,7 @@ export function OpenFolderPage() {
         <header className="text-center">
           <h1 className="text-3xl font-semibold text-[var(--color-heading)]">Open an experiments folder</h1>
           <p className="mt-2 text-[var(--color-muted)]">
-            Drop a folder of experiment runs below, or choose one from disk.
+            Drop one or more folders of experiment runs below, or choose one from disk.
           </p>
         </header>
 
@@ -99,7 +115,9 @@ export function OpenFolderPage() {
             <>
               <Loader2 className="animate-spin text-[var(--color-accent)]" size={40} />
               <div className="text-[var(--color-heading)] font-medium">
-                {loading.phase === "reading" ? "Reading" : "Parsing"} {loading.rootName}
+                {loading.phase === "reading" ? "Reading" : "Parsing"}{" "}
+                {loading.queue && loading.queue.total > 1 ? `${loading.queue.index} of ${loading.queue.total}: ` : ""}
+                {loading.rootName}
                 {loading.progress?.subfolder ? `/${loading.progress.subfolder}` : ""}…
               </div>
               {loading.progress && (
@@ -116,10 +134,10 @@ export function OpenFolderPage() {
               </div>
               <div>
                 <div className="text-lg font-medium text-[var(--color-heading)]">
-                  {dragging ? "Release to open" : "Drag & drop a folder here"}
+                  {dragging ? "Release to open" : "Drag & drop folders here"}
                 </div>
                 <div className="text-sm text-[var(--color-muted)] mt-1">
-                  The folder that holds one subfolder per experiment run
+                  Select several in Finder to add them all; each is saved to the list
                 </div>
               </div>
               <div className="flex items-center gap-3 w-full max-w-xs text-xs text-[var(--color-muted)]">

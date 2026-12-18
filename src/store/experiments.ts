@@ -19,6 +19,14 @@ export interface LoadingState {
   progress: LoadProgress | null;
   error: string | null;
   rootName: string | null;
+  /** position while several folders are read in one go. */
+  queue?: { index: number; total: number };
+}
+
+/** outcome of reading several folders: which were saved and which were left out, and why. */
+export interface MultiLoadResult {
+  loaded: string[];
+  skipped: { name: string; reason: string }[];
 }
 
 interface ExperimentStore {
@@ -29,6 +37,8 @@ interface ExperimentStore {
   /** id of the saved folder currently shown, if any. */
   activeFolderId: string | null;
   loadDirectory: (handle: FileSystemDirectoryHandle) => Promise<void>;
+  /** reads and saves each folder in turn, then shows the first one that had runs. */
+  loadDirectories: (handles: FileSystemDirectoryHandle[]) => Promise<MultiLoadResult>;
   /** shows a saved folder from its stored copy; no disk access. */
   openSaved: (id: string) => Promise<boolean>;
   /** re-reads a saved folder from disk and updates its stored copy. */
@@ -62,6 +72,14 @@ function doneLoading(name: string, experiments: ExperimentMeta[]): LoadingState 
   };
 }
 
+/**
+ * the loader reports "done" after each folder it reads, but more work can follow (the results
+ * subfolder, saving, the next dropped folder), so stay busy until the store itself finishes.
+ */
+function busyPhase(progress: LoadProgress): LoadingPhase {
+  return progress.phase === "done" ? "parsing" : progress.phase;
+}
+
 async function savedList(): Promise<SavedFolder[]> {
   try {
     return await listSavedFolders();
@@ -85,7 +103,7 @@ export const useExperimentStore = create<ExperimentStore>((set, get) => ({
     try {
       const experiments = await loadFromDirectory(handle, (progress) => {
         set((state) => ({
-          loading: { ...state.loading, phase: progress.phase, progress },
+          loading: { ...state.loading, phase: busyPhase(progress), progress },
         }));
       });
       set({ experiments, loading: doneLoading(handle.name, experiments) });
@@ -103,6 +121,41 @@ export const useExperimentStore = create<ExperimentStore>((set, get) => ({
         loading: { phase: "error", progress: null, error: message, rootName: handle.name },
       });
     }
+  },
+
+  loadDirectories: async (handles) => {
+    const result: MultiLoadResult = { loaded: [], skipped: [] };
+    let first: { id: string; name: string; experiments: ExperimentMeta[] } | null = null;
+    for (const [index, handle] of handles.entries()) {
+      const queue = { index: index + 1, total: handles.length };
+      set({ loading: { phase: "reading", progress: null, error: null, rootName: handle.name, queue } });
+      try {
+        const experiments = await loadFromDirectory(handle, (progress) => {
+          set((state) => ({ loading: { ...state.loading, phase: busyPhase(progress), progress } }));
+        });
+        if (experiments.length === 0) {
+          result.skipped.push({ name: handle.name, reason: "no runs" });
+          continue;
+        }
+        const saved = await saveFolder(handle, experiments);
+        result.loaded.push(handle.name);
+        first ??= { id: saved.id, name: handle.name, experiments };
+      } catch (e) {
+        result.skipped.push({ name: handle.name, reason: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    const savedFolders = await savedList();
+    if (first) {
+      set({
+        experiments: first.experiments,
+        activeFolderId: first.id,
+        loading: doneLoading(first.name, first.experiments),
+        savedFolders,
+      });
+    } else {
+      set({ loading: initialLoading, savedFolders });
+    }
+    return result;
   },
 
   openSaved: async (id) => {
