@@ -44,24 +44,41 @@ export const STAGE_COLORS: Record<string, string> = {
 };
 
 /**
- * Ten ready-made colour sets for comparing folders: folder N uses set N, one shade per
- * iteration (dark, mid, light). Set 1 is the BIFOLD blue.
+ * Twenty ready-made colour sets for comparing experiments: saved folder N uses set N, one shade
+ * per iteration (dark, mid, light). Set 1 is the BIFOLD blue. Folders past 20 get generated sets.
  */
 export const FOLDER_COLOR_SETS: readonly (readonly string[])[] = [
-  ["#002f63", "#2082a7", "#2ebad5"],
-  ["#b45309", "#f59e0b", "#fcd34d"],
-  ["#047857", "#10b981", "#6ee7b7"],
-  ["#6d28d9", "#8b5cf6", "#c4b5fd"],
-  ["#b91c1c", "#ef4444", "#fca5a5"],
-  ["#0f766e", "#14b8a6", "#5eead4"],
-  ["#be185d", "#ec4899", "#f9a8d4"],
-  ["#4d7c0f", "#84cc16", "#bef264"],
-  ["#7c2d12", "#c2410c", "#fdba74"],
-  ["#334155", "#64748b", "#cbd5e1"],
+  ["#002f63", "#2082a7", "#2ebad5"], // blue
+  ["#b45309", "#f59e0b", "#fcd34d"], // amber
+  ["#047857", "#10b981", "#6ee7b7"], // green
+  ["#6d28d9", "#8b5cf6", "#c4b5fd"], // violet
+  ["#b91c1c", "#ef4444", "#fca5a5"], // red
+  ["#0f766e", "#14b8a6", "#5eead4"], // teal
+  ["#be185d", "#ec4899", "#f9a8d4"], // pink
+  ["#4d7c0f", "#84cc16", "#bef264"], // lime
+  ["#7c2d12", "#c2410c", "#fdba74"], // rust
+  ["#334155", "#64748b", "#cbd5e1"], // slate
+  ["#3730a3", "#6366f1", "#a5b4fc"], // indigo
+  ["#a16207", "#eab308", "#fde047"], // yellow
+  ["#9f1239", "#f43f5e", "#fda4af"], // rose
+  ["#155e75", "#06b6d4", "#67e8f9"], // cyan
+  ["#86198f", "#d946ef", "#f0abfc"], // fuchsia
+  ["#166534", "#22c55e", "#86efac"], // emerald green
+  ["#5b3a1a", "#8b5a2b", "#c8a27a"], // brown
+  ["#1e3a8a", "#3b82f6", "#93c5fd"], // royal blue
+  ["#9a3412", "#f97316", "#fed7aa"], // orange
+  ["#3f3f46", "#71717a", "#d4d4d8"], // zinc
 ];
 
-/** colour for iteration `itr` of the folder in colour set `slot` (both 0-based). */
+/** colours of the folder in slot `slot` (0-based); past the ready-made sets, hues are spread by the golden angle. */
+export function folderColorSet(slot: number): readonly string[] {
+  if (slot < FOLDER_COLOR_SETS.length) return FOLDER_COLOR_SETS[slot];
+  const hue = Math.round((slot * 137.508) % 360);
+  return [`hsl(${hue}, 70%, 30%)`, `hsl(${hue}, 65%, 48%)`, `hsl(${hue}, 75%, 72%)`];
+}
+
+/** colour for iteration `itr` of the folder in slot `slot` (both 0-based). */
 export function folderColor(slot: number, itr: number): string {
-  const set = FOLDER_COLOR_SETS[slot % FOLDER_COLOR_SETS.length];
+  const set = folderColorSet(slot);
   return set[Math.min(itr, set.length - 1)];
 }
